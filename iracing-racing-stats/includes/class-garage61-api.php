@@ -662,14 +662,29 @@ class Garage61_API {
 			$out = array();
 			foreach ( $rating['history'] ?? array() as $point ) {
 				$raw = $point['date'] ?? $point['timestamp'] ?? $point['when'] ?? '';
-				// Normalize to YYYY-MM-DD so Luxon parses reliably and deduplication works.
-				// The API may return Unix timestamps (seconds) or various ISO string formats.
+				$ts  = false;
+
 				if ( '' !== (string) $raw ) {
-					$ts  = is_numeric( $raw ) ? (int) $raw : strtotime( (string) $raw );
-					$raw = $ts ? gmdate( 'Y-m-d', $ts ) : (string) $raw;
+					if ( is_numeric( $raw ) ) {
+						$int_val = (int) $raw;
+						// Millisecond Unix timestamps are ~1.7×10¹²; second timestamps are ~1.7×10⁹.
+						// Anything over 10¹⁰ (year 2286 in seconds) must be milliseconds.
+						if ( $int_val > 10000000000 ) {
+							$int_val = (int) round( $int_val / 1000 );
+						}
+						$ts = $int_val > 0 ? $int_val : false;
+					} else {
+						$str = (string) $raw;
+						// Handle compact YYYYMMDD format that strtotime() misreads.
+						if ( preg_match( '/^\d{8}$/', $str ) ) {
+							$str = substr( $str, 0, 4 ) . '-' . substr( $str, 4, 2 ) . '-' . substr( $str, 6, 2 );
+						}
+						$ts = strtotime( $str );
+					}
 				}
+
 				$out[] = array(
-					'date'    => (string) $raw,
+					'date'    => $ts ? gmdate( 'Y-m-d', $ts ) : (string) $raw,
 					'irating' => (int) ( $point['rating'] ?? $point['value'] ?? $point['irating'] ?? 0 ),
 				);
 			}

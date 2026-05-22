@@ -12,9 +12,9 @@ This plugin connects to the Garage61 API to pull live iRacing data and render a 
 
 ## Features
 
-- **Driver Profile** — Display name, license class (color-coded badge), iRating badge, and safety rating
+- **Driver Profile** — Display name, all license class badges (color-coded per iRacing category), iRating badge, and safety rating
 - **Career Stats** — Starts, total laps, and time on track. Conditionally shows wins, win %, top-5 finishes, total incidents, and incidents-per-race when the API provides those fields
-- **iRating Chart** — Interactive Chart.js line chart showing your iRating history over the last 3 months
+- **iRating Chart** — Interactive Chart.js line chart showing your iRating history, anchored to today on the right edge
 - **Top Tracks** — Your five most-driven tracks by total time on track
 - **Cleanest Laps** — Your five tracks with the highest clean-lap percentage (min. 10 laps)
 - **Recent Tracks** — The six tracks you've driven most recently, in a clean date/laps table
@@ -55,7 +55,7 @@ Navigate to **Settings → iRacing Stats** in the WordPress admin panel.
 | **Driver ID** | Your iRacing Driver ID |
 | **Cache Duration** | How long to cache API responses (1–1440 minutes, default 60) |
 
-The settings page also includes a **Clear Cache** button to manually flush cached data.
+The settings page also includes a **Clear Cache** button to manually flush cached data. After updating the plugin it is recommended to clear the cache so fresh API data is processed through the latest normalization code.
 
 ---
 
@@ -97,12 +97,15 @@ API responses are cached using WordPress transients to avoid excessive API calls
 
 ## Dashboard Sections
 
+### Driver Header
+Shows the driver's display name, all license class badges (one per iRacing category — Road, Oval, Dirt Road, Dirt Oval — each color-coded to its class letter), and the overall iRating badge.
+
 ### Career Stat Cards
 Always shown: **Starts**, **Laps**, **Time on Track**.
 Shown when the API provides the data: **Wins**, **Win %**, **Top 5s**, **Incidents**, **Inc / Race**.
 
 ### iRating History Chart
-Renders the last 3 months of iRating history as an interactive line chart. Hover to see individual data points.
+Renders iRating history as an interactive line chart. The right edge is always anchored to today so the timeline is consistent regardless of how recently you last raced. Hover to see individual data point values.
 
 ### Track & Car Tables
 All table sections only render when data is available:
@@ -157,6 +160,12 @@ iracing-racing-stats/
 ---
 
 ## Changelog
+
+### 2.0
+- **Fixed iRating chart bunching** — The chart was rendering all data points on the left edge. Root cause: the Garage61 API returns millisecond Unix timestamps; the plugin was treating them as seconds, pushing all dates to year ~57,000, which Luxon can't parse. Date normalization now correctly detects and converts millisecond timestamps. Compact `YYYYMMDD` strings are also handled.
+- **Chart anchored to today** — The x-axis right edge is always set to today's date, giving a consistent timeline regardless of how recently the driver last raced.
+- **Multi-category license badges** — All iRacing license categories (Road, Oval, Dirt Road, Dirt Oval) now display as separate color-coded badges under the driver name. Previously only the first category was reliably captured.
+- **Hardened license class parsing** — Type detection now catches `license`-prefixed API fields in addition to `safety` and `sr`. Display string parsing is case-insensitive. Verbose class names (`Rookie`, `Pro`, `WorldChampionship`) map correctly to their iRacing letter codes. Additional fallback field names (`ratingDisplay`, `displayAs`, `licenseClass`) are checked.
 
 ### 1.15
 - Added **Recent Tracks** table (most recently driven tracks with last-driven date and laps)
