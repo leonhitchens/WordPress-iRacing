@@ -5,10 +5,10 @@
  * Authenticates with a Personal Access Token via:
  *   Authorization: Bearer <token>
  *
- * All responses are cached using WordPress transients.
+ * The API is account-scoped: the token determines whose data is returned.
+ * Correct endpoints: /me/accounts, /me/statistics, /laps
  *
- * TODO: Confirm exact endpoint paths from https://garage61.net/developer/endpoints
- * and update the BASE_URL + endpoint strings in each method below.
+ * All responses are cached using WordPress transients.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -17,7 +17,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Garage61_API {
 
-	// TODO: confirm the correct base URL from https://garage61.net/developer/endpoints
 	const BASE_URL = 'https://garage61.net/api/v1';
 
 	private string $api_key;
@@ -35,31 +34,38 @@ class Garage61_API {
 	 * Returns a structured array or WP_Error.
 	 */
 	public function get_dashboard_data(): array|WP_Error {
-		$cache_key = 'iracing_stats_dashboard_' . md5( $this->driver_id );
+		$cache_key = 'iracing_stats_dashboard_' . md5( $this->driver_id . $this->api_key );
 		$cached    = get_transient( $cache_key );
 
 		if ( false !== $cached ) {
 			return $cached;
 		}
 
-		$profile       = $this->get_driver_profile();
-		$career        = $this->get_career_stats();
-		$current_season = $this->get_current_season();
-		$recent_races  = $this->get_recent_races();
-		$irating_history = $this->get_irating_history();
-
-		foreach ( array( $profile, $career, $current_season, $recent_races, $irating_history ) as $result ) {
-			if ( is_wp_error( $result ) ) {
-				return $result;
-			}
+		// Single call with ratingHistory=true covers both profile and iRating chart.
+		$accounts = $this->request( '/me/accounts', array( 'ratingHistory' => 'true' ) );
+		if ( is_wp_error( $accounts ) ) {
+			return $accounts;
 		}
 
+		$statistics = $this->request( '/me/statistics' );
+		if ( is_wp_error( $statistics ) ) {
+			return $statistics;
+		}
+
+		// Laps endpoint for recent races — treat failures as empty.
+		$laps_raw = $this->request( '/laps', array(
+			'driver'      => 'me',
+			'sessionType' => 6,
+			'limit'       => 10,
+		) );
+		$laps_raw = is_wp_error( $laps_raw ) ? array() : $laps_raw;
+
 		$data = array(
-			'profile'         => $profile,
-			'career'          => $career,
-			'current_season'  => $current_season,
-			'recent_races'    => $recent_races,
-			'irating_history' => $irating_history,
+			'profile'         => $this->normalize_profile( $accounts ),
+			'career'          => $this->normalize_career( $statistics ),
+			'current_season'  => array(),
+			'recent_races'    => $this->normalize_laps( $laps_raw ),
+			'irating_history' => $this->normalize_irating_history( $accounts ),
 		);
 
 		set_transient( $cache_key, $data, $this->cache_ttl );
@@ -68,55 +74,203 @@ class Garage61_API {
 	}
 
 	/**
-	 * Driver profile: name, member since, license class, iRating, safety rating.
-	 *
-	 * TODO: confirm endpoint path — likely /drivers/{id} or /members/{id}
+	 * Driver profile: name, iRating, safety rating, license class.
 	 */
 	public function get_driver_profile(): array|WP_Error {
-		return $this->request( '/drivers/' . rawurlencode( $this->driver_id ) );
+		$accounts = $this->request( '/me/accounts', array( 'ratingHistory' => 'false' ) );
+		if ( is_wp_error( $accounts ) ) {
+			return $accounts;
+		}
+		return $this->normalize_profile( $accounts );
 	}
 
 	/**
-	 * Career stats: starts, wins, top 5s, laps, win %, avg finish.
-	 *
-	 * TODO: confirm endpoint path — likely /drivers/{id}/career or /stats/career
+	 * Career stats: aggregated laps and event counts from /me/statistics.
 	 */
 	public function get_career_stats(): array|WP_Error {
-		return $this->request( '/drivers/' . rawurlencode( $this->driver_id ) . '/career' );
+		$stats = $this->request( '/me/statistics' );
+		if ( is_wp_error( $stats ) ) {
+			return $stats;
+		}
+		return $this->normalize_career( $stats );
 	}
 
 	/**
-	 * Current active season stats: series, division, starts, wins, points.
-	 *
-	 * TODO: confirm endpoint path — likely /drivers/{id}/season or /drivers/{id}/seasons/current
+	 * Current active season — not available directly; returns empty array.
 	 */
 	public function get_current_season(): array|WP_Error {
-		return $this->request( '/drivers/' . rawurlencode( $this->driver_id ) . '/seasons/current' );
+		return array();
 	}
 
 	/**
-	 * Recent race results: date, series, track, start pos, finish pos, iRating delta.
-	 *
-	 * TODO: confirm endpoint path — likely /drivers/{id}/races or /drivers/{id}/results
+	 * Recent race results via the /laps endpoint (sessionType=6 = race).
 	 */
 	public function get_recent_races( int $limit = 10 ): array|WP_Error {
-		return $this->request( '/drivers/' . rawurlencode( $this->driver_id ) . '/races', array( 'limit' => $limit ) );
+		$laps = $this->request( '/laps', array(
+			'driver'      => 'me',
+			'sessionType' => 6,
+			'limit'       => $limit,
+		) );
+		if ( is_wp_error( $laps ) ) {
+			return $laps;
+		}
+		return $this->normalize_laps( $laps );
 	}
 
 	/**
-	 * iRating history for chart: array of { date, irating }.
-	 *
-	 * TODO: confirm endpoint path — likely /drivers/{id}/irating or /drivers/{id}/history
+	 * iRating history for chart.
 	 */
 	public function get_irating_history(): array|WP_Error {
-		return $this->request( '/drivers/' . rawurlencode( $this->driver_id ) . '/irating' );
+		$accounts = $this->request( '/me/accounts', array( 'ratingHistory' => 'true' ) );
+		if ( is_wp_error( $accounts ) ) {
+			return $accounts;
+		}
+		return $this->normalize_irating_history( $accounts );
 	}
 
 	/**
 	 * Clear all cached data for this driver.
 	 */
 	public function clear_cache(): void {
-		delete_transient( 'iracing_stats_dashboard_' . md5( $this->driver_id ) );
+		delete_transient( 'iracing_stats_dashboard_' . md5( $this->driver_id . $this->api_key ) );
+	}
+
+	// ── Private normalization helpers ─────────────────────────────────────────
+
+	/**
+	 * Find the iRacing account entry in /me/accounts response.
+	 * Falls back to first item if no iRacing-specific entry is found.
+	 */
+	private function find_iracing_account( array $accounts ): array {
+		$items = $accounts['items'] ?? array();
+		foreach ( $items as $item ) {
+			if ( 'iracing' === strtolower( $item['platform'] ?? '' ) ) {
+				return $item;
+			}
+		}
+		return $items[0] ?? array();
+	}
+
+	/**
+	 * Build a normalized profile array from /me/accounts response.
+	 *
+	 * Response shape (from garage61 TypeScript SDK types):
+	 *   accounts.items[].name               — driver display name
+	 *   accounts.items[].ratings[].type     — "irating", "safety_rating", etc.
+	 *   accounts.items[].ratings[].rating   — numeric value
+	 *   accounts.items[].ratings[].ratingDisplayAs — e.g. "A 3.45"
+	 */
+	private function normalize_profile( array $accounts ): array {
+		$account = $this->find_iracing_account( $accounts );
+
+		$irating       = null;
+		$safety_rating = null;
+		$license_class = null;
+
+		foreach ( $account['ratings'] ?? array() as $rating ) {
+			$type = strtolower( $rating['type'] ?? '' );
+
+			if ( false !== strpos( $type, 'irating' ) || 'ir' === $type ) {
+				$irating = $rating['rating'] ?? null;
+			} elseif ( false !== strpos( $type, 'safety' ) || false !== strpos( $type, 'sr' ) ) {
+				$display = $rating['ratingDisplayAs'] ?? '';
+				// "ratingDisplayAs" format is typically "A 3.45"
+				if ( preg_match( '/^([A-Z]+)\s*([\d.]+)/', $display, $m ) ) {
+					$license_class = $m[1];
+					$safety_rating = $m[2];
+				} else {
+					$safety_rating = $display;
+					$license_class = $rating['category'] ?? null;
+				}
+			}
+		}
+
+		return array(
+			'display_name'  => $account['name'] ?? '',
+			'irating'       => $irating,
+			'safety_rating' => $safety_rating,
+			'license_class' => $license_class ?? 'R',
+		);
+	}
+
+	/**
+	 * Extract iRating history points from /me/accounts response.
+	 *
+	 * Looks for the rating entry whose type indicates iRating, then maps
+	 * its history array to { date, irating } pairs for the chart.
+	 */
+	private function normalize_irating_history( array $accounts ): array {
+		$account = $this->find_iracing_account( $accounts );
+
+		foreach ( $account['ratings'] ?? array() as $rating ) {
+			$type = strtolower( $rating['type'] ?? '' );
+			if ( false === strpos( $type, 'irating' ) && 'ir' !== $type ) {
+				continue;
+			}
+
+			$out = array();
+			foreach ( $rating['history'] ?? array() as $point ) {
+				$out[] = array(
+					'date'    => $point['date'] ?? $point['timestamp'] ?? $point['when'] ?? '',
+					'irating' => (int) ( $point['rating'] ?? $point['value'] ?? $point['irating'] ?? 0 ),
+				);
+			}
+			return $out;
+		}
+
+		return array();
+	}
+
+	/**
+	 * Aggregate career stats from /me/statistics response.
+	 *
+	 * Response shape: { drivingStatistics: [{ lapsDriven, events, timeOnTrack, ... }] }
+	 * Win/top5 data is not exposed by this endpoint.
+	 */
+	private function normalize_career( array $stats ): array {
+		$rows = $stats['drivingStatistics'] ?? $stats['items'] ?? array();
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+
+		$total_laps   = 0;
+		$total_events = 0;
+
+		foreach ( $rows as $row ) {
+			$total_laps   += (int) ( $row['lapsDriven'] ?? $row['laps_driven'] ?? 0 );
+			$total_events += (int) ( $row['events'] ?? $row['races'] ?? 0 );
+		}
+
+		return array(
+			'starts' => $total_events,
+			'laps'   => $total_laps,
+		);
+	}
+
+	/**
+	 * Normalize /laps response items into the format the dashboard table expects.
+	 *
+	 * Fields mapped with multiple candidate key names to handle API variations.
+	 */
+	private function normalize_laps( array $laps ): array {
+		$items = $laps['items'] ?? ( isset( $laps[0] ) ? $laps : array() );
+		if ( ! is_array( $items ) ) {
+			return array();
+		}
+
+		$out = array();
+		foreach ( array_slice( $items, 0, 10 ) as $lap ) {
+			$out[] = array(
+				'date'            => $lap['date'] ?? $lap['day'] ?? $lap['timestamp'] ?? '',
+				'series_name'     => $lap['series'] ?? $lap['series_name'] ?? $lap['sessionName'] ?? '',
+				'track_name'      => $lap['track'] ?? $lap['track_name'] ?? $lap['trackName'] ?? '',
+				'start_position'  => $lap['start_position'] ?? $lap['startPosition'] ?? '',
+				'finish_position' => $lap['finish_position'] ?? $lap['finishPosition'] ?? '',
+				'irating_change'  => (int) ( $lap['irating_change'] ?? $lap['ratingChange'] ?? $lap['rating_change'] ?? 0 ),
+			);
+		}
+
+		return $out;
 	}
 
 	/**
@@ -155,7 +309,7 @@ class Garage61_API {
 		}
 
 		if ( 404 === $code ) {
-			return new WP_Error( 'garage61_not_found', 'Driver not found. Check your Driver ID in Settings → iRacing Stats.' );
+			return new WP_Error( 'garage61_not_found', 'Garage61 endpoint not found (HTTP 404). Please check the plugin is up to date.' );
 		}
 
 		if ( $code < 200 || $code >= 300 ) {
