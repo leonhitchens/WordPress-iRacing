@@ -148,6 +148,31 @@ class Garage61_API {
 	// ── Private normalization helpers ─────────────────────────────────────────
 
 	/**
+	 * Extract the statistics row array from a /me/statistics response.
+	 *
+	 * Handles three possible shapes the API might return:
+	 *   { drivingStatistics: [...] }   — documented TypeScript shape
+	 *   { items: [...] }               — paginated envelope
+	 *   [ {...}, {...} ]               — direct flat array
+	 */
+	private function extract_stats_rows( array $stats ): array {
+		if ( isset( $stats['drivingStatistics'] ) && is_array( $stats['drivingStatistics'] ) ) {
+			return $stats['drivingStatistics'];
+		}
+		if ( isset( $stats['items'] ) && is_array( $stats['items'] ) ) {
+			return $stats['items'];
+		}
+		// Flat array: numeric first key means the response itself is the row list.
+		if ( ! empty( $stats ) && isset( $stats[ array_key_first( $stats ) ] ) && is_array( $stats[ array_key_first( $stats ) ] ) ) {
+			$first_key = array_key_first( $stats );
+			if ( is_int( $first_key ) ) {
+				return $stats;
+			}
+		}
+		return array();
+	}
+
+	/**
 	 * Build an [id => name] map from an API response containing an items[] array.
 	 *
 	 * @param array $response API response with items[].
@@ -175,8 +200,8 @@ class Garage61_API {
 	 * @return array Array of { track_name, time_on_track, laps }.
 	 */
 	private function normalize_top_tracks( array $stats, array $track_map, int $limit ): array {
-		$rows = $stats['drivingStatistics'] ?? $stats['items'] ?? array();
-		if ( ! is_array( $rows ) ) {
+		$rows = $this->extract_stats_rows( $stats );
+		if ( empty( $rows ) ) {
 			return array();
 		}
 
@@ -218,8 +243,8 @@ class Garage61_API {
 	 * @return array Array of { track_name, clean_pct, laps }.
 	 */
 	private function normalize_clean_tracks( array $stats, array $track_map, int $limit ): array {
-		$rows = $stats['drivingStatistics'] ?? $stats['items'] ?? array();
-		if ( ! is_array( $rows ) ) {
+		$rows = $this->extract_stats_rows( $stats );
+		if ( empty( $rows ) ) {
 			return array();
 		}
 
@@ -269,8 +294,8 @@ class Garage61_API {
 	 * @return array Array of { car_name, last_used, laps }.
 	 */
 	private function normalize_recent_cars( array $stats, array $car_map, int $limit ): array {
-		$rows = $stats['drivingStatistics'] ?? $stats['items'] ?? array();
-		if ( ! is_array( $rows ) ) {
+		$rows = $this->extract_stats_rows( $stats );
+		if ( empty( $rows ) ) {
 			return array();
 		}
 
@@ -313,8 +338,8 @@ class Garage61_API {
 	 * Response shape: { drivingStatistics: [{ lapsDriven, events, timeOnTrack, ... }] }
 	 */
 	private function normalize_career( array $stats ): array {
-		$rows = $stats['drivingStatistics'] ?? $stats['items'] ?? array();
-		if ( ! is_array( $rows ) ) {
+		$rows = $this->extract_stats_rows( $stats );
+		if ( empty( $rows ) ) {
 			return array();
 		}
 

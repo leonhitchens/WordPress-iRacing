@@ -173,8 +173,99 @@ class IRacing_Settings_Page {
 			<h2>Usage</h2>
 			<p><strong>Gutenberg Block:</strong> Add the <em>iRacing Racing Dashboard</em> block to any page or post.</p>
 			<p><strong>Shortcode:</strong> <code>[iracing_stats]</code></p>
+
+			<hr />
+
+			<h2>API Diagnostics</h2>
+			<p>Shows the raw response from each Garage61 endpoint. Useful for debugging missing sections.</p>
+			<?php self::render_diagnostics(); ?>
 		</div>
 		<?php
+	}
+
+	private static function render_diagnostics(): void {
+		$api_key   = get_option( 'iracing_garage61_api_key', '' );
+		$driver_id = get_option( 'iracing_garage61_driver_id', '' );
+
+		if ( ! $api_key ) {
+			echo '<p><em>Enter your API key above and save before running diagnostics.</em></p>';
+			return;
+		}
+
+		// Only run diagnostics when explicitly requested.
+		if ( ! isset( $_GET['iracing_diag'] ) || '1' !== $_GET['iracing_diag'] ) {
+			$diag_url = add_query_arg( 'iracing_diag', '1' );
+			echo '<p><a href="' . esc_url( $diag_url ) . '" class="button">Run Diagnostics</a></p>';
+			return;
+		}
+
+		$api       = new Garage61_API( $api_key, $driver_id );
+		$endpoints = array(
+			'/me/accounts?ratingHistory=false' => $api->get_driver_profile(),
+			'/me/statistics (raw)'             => self::fetch_raw( $api_key, '/me/statistics' ),
+			'/cars (raw)'                      => self::fetch_raw( $api_key, '/cars' ),
+			'/tracks (raw)'                    => self::fetch_raw( $api_key, '/tracks' ),
+		);
+
+		echo '<table class="widefat striped" style="max-width:900px">';
+		echo '<thead><tr><th>Endpoint</th><th>Top-level keys / status</th></tr></thead><tbody>';
+
+		foreach ( $endpoints as $label => $result ) {
+			echo '<tr><td><code>' . esc_html( $label ) . '</code></td><td>';
+			if ( is_wp_error( $result ) ) {
+				echo '<span style="color:#c00">Error: ' . esc_html( $result->get_error_message() ) . '</span>';
+			} elseif ( is_array( $result ) ) {
+				$keys = array_keys( $result );
+				// If first key is numeric it's a flat array — show count and first row keys.
+				if ( is_int( $keys[0] ?? null ) ) {
+					$count     = count( $result );
+					$first_row = $count > 0 ? array_keys( $result[0] ) : array();
+					echo esc_html( "Flat array ({$count} rows). First row keys: " . implode( ', ', $first_row ) );
+				} else {
+					echo esc_html( 'Keys: ' . implode( ', ', $keys ) );
+					// If has items[], show count and first item keys.
+					if ( isset( $result['items'] ) && is_array( $result['items'] ) ) {
+						$count     = count( $result['items'] );
+						$first_row = $count > 0 ? array_keys( $result['items'][0] ) : array();
+						echo esc_html( " | items: {$count} rows. First item keys: " . implode( ', ', $first_row ) );
+					}
+					// If has drivingStatistics[], show count and first row keys.
+					if ( isset( $result['drivingStatistics'] ) && is_array( $result['drivingStatistics'] ) ) {
+						$count     = count( $result['drivingStatistics'] );
+						$first_row = $count > 0 ? array_keys( $result['drivingStatistics'][0] ) : array();
+						echo esc_html( " | drivingStatistics: {$count} rows. First row keys: " . implode( ', ', $first_row ) );
+					}
+				}
+			} else {
+				echo esc_html( print_r( $result, true ) );
+			}
+			echo '</td></tr>';
+		}
+
+		echo '</tbody></table>';
+	}
+
+	private static function fetch_raw( string $api_key, string $endpoint ): array|WP_Error {
+		$url      = 'https://garage61.net/api/v1' . $endpoint;
+		$response = wp_remote_get( $url, array(
+			'headers' => array(
+				'Authorization' => 'Bearer ' . $api_key,
+				'Accept'        => 'application/json',
+			),
+			'timeout' => 15,
+		) );
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		$code = wp_remote_retrieve_response_code( $response );
+		if ( $code < 200 || $code >= 300 ) {
+			return new WP_Error( 'http_error', "HTTP {$code}" );
+		}
+
+		$data = json_decode( wp_remote_retrieve_body( $response ), true );
+		return is_array( $data ) ? $data : new WP_Error( 'json_error', 'Could not parse response' );
 	}
 
 	private static function clear_all_transients(): void {
