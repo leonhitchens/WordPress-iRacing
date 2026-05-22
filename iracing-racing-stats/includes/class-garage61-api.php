@@ -78,7 +78,7 @@ class Garage61_API {
 			'fastest_by_car'    => $this->normalize_fastest_laps_by_car( $statistics, $car_map, $track_map, 5 ),
 			'current_season'    => array(),
 			'recent_races'      => $this->normalize_laps( $laps_raw, $car_map, $track_map ),
-			'irating_history'   => $this->subsample_history( $this->filter_history_months( $this->normalize_irating_history( $accounts ), 3 ), 150 ),
+			'irating_history'   => $this->subsample_history( $this->filter_history_months( $this->deduplicate_history_by_date( $this->normalize_irating_history( $accounts ) ), 3 ), 150 ),
 		);
 
 		set_transient( $cache_key, $data, $this->cache_ttl );
@@ -607,6 +607,26 @@ class Garage61_API {
 		} ) );
 	}
 
+	/**
+	 * Deduplicate history points so each calendar date appears at most once.
+	 * When multiple points share a date, the last (most recent) value wins.
+	 *
+	 * @param array $history Array of { date, irating } points.
+	 * @return array Deduplicated array, sorted ascending by date.
+	 */
+	private function deduplicate_history_by_date( array $history ): array {
+		$by_date = array();
+		foreach ( $history as $point ) {
+			$date = substr( (string) ( $point['date'] ?? '' ), 0, 10 );
+			if ( '' === $date ) {
+				continue;
+			}
+			$by_date[ $date ] = $point;
+		}
+		ksort( $by_date );
+		return array_values( $by_date );
+	}
+
 	private function subsample_history( array $history, int $max ): array {
 		$count = count( $history );
 		if ( $count <= $max ) {
@@ -678,9 +698,10 @@ class Garage61_API {
 	private function normalize_profile( array $accounts ): array {
 		$account = $this->find_iracing_account( $accounts );
 
-		$irating       = null;
-		$safety_rating = null;
-		$license_class = null;
+		$irating         = null;
+		$safety_rating   = null;
+		$license_class   = null;
+		$safety_ratings  = array(); // all per-category safety ratings
 
 		foreach ( $account['ratings'] ?? array() as $rating ) {
 			$type = strtolower( $rating['type'] ?? '' );
@@ -688,23 +709,39 @@ class Garage61_API {
 			if ( false !== strpos( $type, 'irating' ) || 'ir' === $type ) {
 				$irating = $rating['rating'] ?? null;
 			} elseif ( false !== strpos( $type, 'safety' ) || false !== strpos( $type, 'sr' ) ) {
-				$display = $rating['ratingDisplayAs'] ?? '';
-				// "ratingDisplayAs" format is typically "A 3.45"
+				$display  = $rating['ratingDisplayAs'] ?? '';
+				$category = $rating['category'] ?? $rating['licenseCategory'] ?? null;
+
 				if ( preg_match( '/^([A-Z]+)\s*([\d.]+)/', $display, $m ) ) {
-					$license_class = $m[1];
-					$safety_rating = $m[2];
+					$cat = $m[1];
+					$sr  = $m[2];
+				} elseif ( $category && '' !== $display ) {
+					$cat = strtoupper( (string) $category );
+					$sr  = $display;
 				} else {
-					$safety_rating = $display;
-					$license_class = $rating['category'] ?? null;
+					$cat = null;
+					$sr  = $display;
+				}
+
+				$safety_ratings[] = array(
+					'class'  => $cat ?? 'R',
+					'rating' => $sr,
+				);
+
+				// First safety rating found becomes the primary (backward compat).
+				if ( null === $safety_rating ) {
+					$license_class = $cat;
+					$safety_rating = $sr;
 				}
 			}
 		}
 
 		return array(
-			'display_name'  => $account['name'] ?? '',
-			'irating'       => $irating,
-			'safety_rating' => $safety_rating,
-			'license_class' => $license_class ?? 'R',
+			'display_name'   => $account['name'] ?? '',
+			'irating'        => $irating,
+			'safety_rating'  => $safety_rating,
+			'license_class'  => $license_class ?? 'R',
+			'safety_ratings' => $safety_ratings,
 		);
 	}
 

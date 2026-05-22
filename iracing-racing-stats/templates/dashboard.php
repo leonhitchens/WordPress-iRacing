@@ -49,7 +49,8 @@ $license_color_map = array(
 	'P'  => '#639',
 	'WC' => '#c8a000',
 );
-$license_color = $license_color_map[ $license_class ] ?? '#666';
+$license_color   = $license_color_map[ $license_class ] ?? '#666';
+$safety_ratings  = $profile['safety_ratings'] ?? array();
 
 // Pass iRating history to JS via wp_localize_script (already called in main plugin file).
 // We output the data inline here so the chart JS can pick it up.
@@ -74,10 +75,23 @@ $chart_id   = 'iracing-chart-' . wp_rand( 1000, 9999 );
 			<?php echo iracing_get( $profile, 'display_name', 'Driver' ); ?>
 		</div>
 		<div class="iracing-header__badges">
+			<?php if ( ! empty( $safety_ratings ) ) : ?>
+				<?php foreach ( $safety_ratings as $sr ) :
+					$sr_class  = esc_html( strtoupper( $sr['class'] ?? 'R' ) );
+					$sr_rating = esc_html( $sr['rating'] ?? '' );
+					$sr_color  = $license_color_map[ $sr_class ] ?? '#666';
+				?>
+				<span class="iracing-badge iracing-badge--license" style="--license-color: <?php echo esc_attr( $sr_color ); ?>">
+					<?php echo $sr_class; ?>
+					<?php echo $sr_rating; ?>
+				</span>
+				<?php endforeach; ?>
+			<?php else : ?>
 			<span class="iracing-badge iracing-badge--license" style="--license-color: <?php echo esc_attr( $license_color ); ?>">
 				<?php echo esc_html( $license_class ); ?>
 				<?php echo iracing_get( $profile, 'safety_rating', '' ); ?>
 			</span>
+			<?php endif; ?>
 			<span class="iracing-badge iracing-badge--irating">
 				<?php echo iracing_get( $profile, 'irating', '0' ); ?> iR
 			</span>

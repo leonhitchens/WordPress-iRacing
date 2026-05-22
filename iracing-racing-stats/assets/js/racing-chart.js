@@ -13,9 +13,11 @@
 				return;
 			}
 
-			var dataLength    = chart.data.length;
+			var dataLength       = chart.data.length;
 			var pointRadius      = dataLength > 80 ? 0 : 3;
 			var pointHoverRadius = dataLength > 80 ? 3 : 5;
+			var xMin             = chart.data[ 0 ].x;
+			var xMax             = chart.data[ dataLength - 1 ].x;
 
 			new Chart( canvas, {
 				type: 'line',
@@ -66,6 +68,8 @@
 					scales: {
 						x: {
 							type: 'time',
+							min: xMin,
+							max: xMax,
 							time: {
 								tooltipFormat: 'MMM d, yyyy',
 								displayFormats: {
@@ -82,6 +86,7 @@
 								font: { size: 11 },
 								maxTicksLimit: 8,
 								maxRotation: 0,
+								autoSkip: true,
 							},
 						},
 						y: {
