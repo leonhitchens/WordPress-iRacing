@@ -13,6 +13,10 @@
 				return;
 			}
 
+			var dataLength    = chart.data.length;
+			var pointRadius      = dataLength > 80 ? 0 : 3;
+			var pointHoverRadius = dataLength > 80 ? 3 : 5;
+
 			new Chart( canvas, {
 				type: 'line',
 				data: {
@@ -23,8 +27,8 @@
 							borderColor: '#4a9eff',
 							backgroundColor: 'rgba(74, 158, 255, 0.08)',
 							borderWidth: 2,
-							pointRadius: 3,
-							pointHoverRadius: 5,
+							pointRadius: pointRadius,
+							pointHoverRadius: pointHoverRadius,
 							pointBackgroundColor: '#4a9eff',
 							tension: 0.3,
 							fill: true,
@@ -61,7 +65,15 @@
 					},
 					scales: {
 						x: {
-							type: 'category',
+							type: 'time',
+							time: {
+								tooltipFormat: 'MMM d, yyyy',
+								displayFormats: {
+									day:   'MMM d',
+									month: 'MMM yyyy',
+									year:  'yyyy',
+								},
+							},
 							grid: {
 								color: '#1e2330',
 							},
@@ -69,6 +81,7 @@
 								color: '#8b95a5',
 								font: { size: 11 },
 								maxTicksLimit: 8,
+								maxRotation: 0,
 							},
 						},
 						y: {
