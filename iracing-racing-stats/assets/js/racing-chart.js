@@ -16,6 +16,7 @@
 			var dataLength       = chart.data.length;
 			var pointRadius      = dataLength > 80 ? 0 : 3;
 			var pointHoverRadius = dataLength > 80 ? 3 : 5;
+			var today            = new Date().toISOString().slice( 0, 10 );
 
 			new Chart( canvas, {
 				type: 'line',
@@ -66,6 +67,7 @@
 					scales: {
 						x: {
 							type: 'time',
+							max: today,
 							time: {
 								tooltipFormat: 'MMM d, yyyy',
 								displayFormats: {
