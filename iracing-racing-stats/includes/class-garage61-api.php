@@ -75,7 +75,7 @@ class Garage61_API {
 			'recent_cars'     => $this->normalize_recent_cars( $statistics, $car_map, 6 ),
 			'current_season'  => array(),
 			'recent_races'    => $this->normalize_laps( $laps_raw ),
-			'irating_history' => $this->subsample_history( $this->normalize_irating_history( $accounts ), 150 ),
+			'irating_history' => $this->normalize_irating_history( $accounts ),
 		);
 
 		set_transient( $cache_key, $data, $this->cache_ttl );
