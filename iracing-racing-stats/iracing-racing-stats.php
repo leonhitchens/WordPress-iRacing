@@ -3,7 +3,7 @@
  * Plugin Name: iRacing Racing Stats
  * Plugin URI:  https://github.com/leonhitchens/wordpress-iracing
  * Description: Display iRacing statistics powered by the Garage61 API as a Gutenberg block or shortcode.
- * Version:     2.0
+ * Version:     2.1
  * Author:      Leon Hitchens
  * Author URI:  https://leonhitchens.com
  * License:     GPL-2.0-or-later
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'IRACING_STATS_VERSION', '2.0' );
+define( 'IRACING_STATS_VERSION', '2.1' );
 define( 'IRACING_STATS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'IRACING_STATS_URL', plugin_dir_url( __FILE__ ) );
 
