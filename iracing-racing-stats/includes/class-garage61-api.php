@@ -78,7 +78,7 @@ class Garage61_API {
 			'fastest_by_car'    => $this->normalize_fastest_laps_by_car( $statistics, $car_map, $track_map, 5 ),
 			'current_season'    => array(),
 			'recent_races'      => $this->normalize_laps( $laps_raw, $car_map, $track_map ),
-			'irating_history'   => $this->subsample_history( $this->normalize_irating_history( $accounts ), 150 ),
+			'irating_history'   => $this->subsample_history( $this->filter_history_months( $this->normalize_irating_history( $accounts ), 3 ), 150 ),
 		);
 
 		set_transient( $cache_key, $data, $this->cache_ttl );
@@ -588,6 +588,25 @@ class Garage61_API {
 	 * @param int   $max     Maximum number of points to return.
 	 * @return array Subsampled array.
 	 */
+	/**
+	 * Filter a history array to only include points within the last $months months.
+	 * Always includes the earliest retained point so the chart has a clean start.
+	 *
+	 * @param array $history Array of { date, irating } points (ISO date strings).
+	 * @param int   $months  Number of months to look back from today.
+	 * @return array Filtered array.
+	 */
+	private function filter_history_months( array $history, int $months ): array {
+		if ( empty( $history ) ) {
+			return $history;
+		}
+		$cutoff = gmdate( 'Y-m-d', strtotime( "-{$months} months" ) );
+		return array_values( array_filter( $history, function ( $point ) use ( $cutoff ) {
+			$date = $point['date'] ?? '';
+			return $date >= $cutoff;
+		} ) );
+	}
+
 	private function subsample_history( array $history, int $max ): array {
 		$count = count( $history );
 		if ( $count <= $max ) {

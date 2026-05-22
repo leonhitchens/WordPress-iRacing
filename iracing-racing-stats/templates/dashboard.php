@@ -222,16 +222,25 @@ $chart_id   = 'iracing-chart-' . wp_rand( 1000, 9999 );
 	<?php if ( ! empty( $recent_tracks ) ) : ?>
 	<div class="iracing-section">
 		<h3 class="iracing-section__title">Recent Tracks</h3>
-		<div class="iracing-cars-grid">
-			<?php foreach ( $recent_tracks as $track ) : ?>
-			<div class="iracing-car-card">
-				<div class="iracing-car-card__name"><?php echo iracing_get( $track, 'track_name' ); ?></div>
-				<div class="iracing-car-card__meta">
-					<?php echo iracing_get( $track, 'last_driven' ); ?><br>
-					<?php echo iracing_get( $track, 'laps' ); ?> laps
-				</div>
-			</div>
-			<?php endforeach; ?>
+		<div class="iracing-table-wrap">
+			<table class="iracing-table">
+				<thead>
+					<tr>
+						<th>Track</th>
+						<th>Last Driven</th>
+						<th>Laps</th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php foreach ( $recent_tracks as $track ) : ?>
+					<tr>
+						<td><?php echo iracing_get( $track, 'track_name' ); ?></td>
+						<td><?php echo iracing_get( $track, 'last_driven' ); ?></td>
+						<td><?php echo iracing_get( $track, 'laps' ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
 		</div>
 	</div>
 	<?php endif; ?>
@@ -294,16 +303,25 @@ $chart_id   = 'iracing-chart-' . wp_rand( 1000, 9999 );
 	<?php if ( ! empty( $recent_cars ) ) : ?>
 	<div class="iracing-section">
 		<h3 class="iracing-section__title">Recent Cars</h3>
-		<div class="iracing-cars-grid">
-			<?php foreach ( $recent_cars as $car ) : ?>
-			<div class="iracing-car-card">
-				<div class="iracing-car-card__name"><?php echo iracing_get( $car, 'car_name' ); ?></div>
-				<div class="iracing-car-card__meta">
-					<?php echo iracing_get( $car, 'last_used' ); ?><br>
-					<?php echo iracing_get( $car, 'laps' ); ?> laps
-				</div>
-			</div>
-			<?php endforeach; ?>
+		<div class="iracing-table-wrap">
+			<table class="iracing-table">
+				<thead>
+					<tr>
+						<th>Car</th>
+						<th>Last Used</th>
+						<th>Laps</th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php foreach ( $recent_cars as $car ) : ?>
+					<tr>
+						<td><?php echo iracing_get( $car, 'car_name' ); ?></td>
+						<td><?php echo iracing_get( $car, 'last_used' ); ?></td>
+						<td><?php echo iracing_get( $car, 'laps' ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
 		</div>
 	</div>
 	<?php endif; ?>
