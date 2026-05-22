@@ -3,8 +3,11 @@
  * Dashboard template.
  *
  * Available variables (from $data array):
- *   $data['profile']         — driver profile (name, irating, safety_rating, license_class, member_since)
- *   $data['career']          — career stats (starts, wins, top5, laps, win_pct, avg_finish)
+ *   $data['profile']         — driver profile (name, irating, safety_rating, license_class)
+ *   $data['career']          — career stats (starts, laps, time_on_track)
+ *   $data['top_tracks']      — array of { track_name, time_on_track, laps }
+ *   $data['clean_tracks']    — array of { track_name, clean_pct, laps }
+ *   $data['recent_cars']     — array of { car_name, last_used, laps }
  *   $data['current_season']  — current season (series_name, division, starts, wins, points)
  *   $data['recent_races']    — array of race results
  *   $data['irating_history'] — array of { date, irating }
@@ -17,25 +20,30 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$profile        = $data['profile']         ?? array();
-$career         = $data['career']          ?? array();
-$current_season = $data['current_season']  ?? array();
-$recent_races   = $data['recent_races']    ?? array();
+$profile         = $data['profile']         ?? array();
+$career          = $data['career']          ?? array();
+$top_tracks      = $data['top_tracks']      ?? array();
+$clean_tracks    = $data['clean_tracks']    ?? array();
+$recent_cars     = $data['recent_cars']     ?? array();
+$current_season  = $data['current_season']  ?? array();
+$recent_races    = $data['recent_races']    ?? array();
 $irating_history = $data['irating_history'] ?? array();
 
 // Helper: safely get a value from the API data.
-function iracing_get( array $arr, string $key, string $default = '—' ): string {
-	return isset( $arr[ $key ] ) ? esc_html( (string) $arr[ $key ] ) : esc_html( $default );
+if ( ! function_exists( 'iracing_get' ) ) {
+	function iracing_get( array $arr, string $key, string $default = '—' ): string {
+		return isset( $arr[ $key ] ) ? esc_html( (string) $arr[ $key ] ) : esc_html( $default );
+	}
 }
 
 $license_class = iracing_get( $profile, 'license_class', 'R' );
 $license_color_map = array(
-	'R' => '#c00',
-	'D' => '#f90',
-	'C' => '#fc0',
-	'B' => '#0a0',
-	'A' => '#07c',
-	'P' => '#639',
+	'R'  => '#c00',
+	'D'  => '#f90',
+	'C'  => '#fc0',
+	'B'  => '#0a0',
+	'A'  => '#07c',
+	'P'  => '#639',
 	'WC' => '#c8a000',
 );
 $license_color = $license_color_map[ $license_class ] ?? '#666';
@@ -116,6 +124,12 @@ $chart_id   = 'iracing-chart-' . wp_rand( 1000, 9999 );
 			<div class="iracing-stat-card__label">Avg Finish</div>
 		</div>
 		<?php endif; ?>
+		<?php if ( isset( $career['time_on_track'] ) ) : ?>
+		<div class="iracing-stat-card">
+			<div class="iracing-stat-card__value"><?php echo iracing_get( $career, 'time_on_track', '0m' ); ?></div>
+			<div class="iracing-stat-card__label">Time on Track</div>
+		</div>
+		<?php endif; ?>
 	</div>
 
 	<!-- ── iRating History Chart ── -->
@@ -132,6 +146,78 @@ $chart_id   = 'iracing-chart-' . wp_rand( 1000, 9999 );
 				window.iRacingCharts.push( { id: <?php echo wp_json_encode( $chart_id ); ?>, data: data } );
 			} )();
 		</script>
+	</div>
+	<?php endif; ?>
+
+	<!-- ── Top Tracks ── -->
+	<?php if ( ! empty( $top_tracks ) ) : ?>
+	<div class="iracing-section">
+		<h3 class="iracing-section__title">Top Tracks</h3>
+		<div class="iracing-table-wrap">
+			<table class="iracing-table">
+				<thead>
+					<tr>
+						<th>Track</th>
+						<th>Time on Track</th>
+						<th>Laps</th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php foreach ( $top_tracks as $track ) : ?>
+					<tr>
+						<td><?php echo iracing_get( $track, 'track_name' ); ?></td>
+						<td><?php echo iracing_get( $track, 'time_on_track' ); ?></td>
+						<td><?php echo iracing_get( $track, 'laps' ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+	</div>
+	<?php endif; ?>
+
+	<!-- ── Cleanest Laps ── -->
+	<?php if ( ! empty( $clean_tracks ) ) : ?>
+	<div class="iracing-section">
+		<h3 class="iracing-section__title">Cleanest Laps</h3>
+		<div class="iracing-table-wrap">
+			<table class="iracing-table">
+				<thead>
+					<tr>
+						<th>Track</th>
+						<th>Clean %</th>
+						<th>Laps</th>
+					</tr>
+				</thead>
+				<tbody>
+				<?php foreach ( $clean_tracks as $track ) : ?>
+					<tr>
+						<td><?php echo iracing_get( $track, 'track_name' ); ?></td>
+						<td><?php echo iracing_get( $track, 'clean_pct' ); ?></td>
+						<td><?php echo iracing_get( $track, 'laps' ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		</div>
+	</div>
+	<?php endif; ?>
+
+	<!-- ── Recent Cars ── -->
+	<?php if ( ! empty( $recent_cars ) ) : ?>
+	<div class="iracing-section">
+		<h3 class="iracing-section__title">Recent Cars</h3>
+		<div class="iracing-cars-grid">
+			<?php foreach ( $recent_cars as $car ) : ?>
+			<div class="iracing-car-card">
+				<div class="iracing-car-card__name"><?php echo iracing_get( $car, 'car_name' ); ?></div>
+				<div class="iracing-car-card__meta">
+					<?php echo iracing_get( $car, 'last_used' ); ?><br>
+					<?php echo iracing_get( $car, 'laps' ); ?> laps
+				</div>
+			</div>
+			<?php endforeach; ?>
+		</div>
 	</div>
 	<?php endif; ?>
 

@@ -84,9 +84,25 @@ function iracing_stats_enqueue_assets() {
 	);
 
 	wp_enqueue_script(
+		'luxon',
+		'https://cdn.jsdelivr.net/npm/luxon@3/build/global/luxon.min.js',
+		array(),
+		'3',
+		true
+	);
+
+	wp_enqueue_script(
+		'chartjs-adapter-luxon',
+		'https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1/dist/chartjs-adapter-luxon.umd.min.js',
+		array( 'chartjs', 'luxon' ),
+		'1',
+		true
+	);
+
+	wp_enqueue_script(
 		'iracing-racing-chart',
 		IRACING_STATS_URL . 'assets/js/racing-chart.js',
-		array( 'chartjs' ),
+		array( 'chartjs', 'chartjs-adapter-luxon' ),
 		IRACING_STATS_VERSION,
 		true
 	);
