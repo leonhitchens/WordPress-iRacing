@@ -244,6 +244,15 @@
 	color: var(--ir-red);
 }
 
+/* ── Lap time display ── */
+
+.iracing-laptime {
+	font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+	font-size: 13px;
+	color: var(--ir-accent);
+	letter-spacing: 0.5px;
+}
+
 /* ── Admin notice (editor/misconfigured) ── */
 
 .iracing-stats-notice {

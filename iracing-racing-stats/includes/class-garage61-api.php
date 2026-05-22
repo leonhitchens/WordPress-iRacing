@@ -68,14 +68,17 @@ class Garage61_API {
 		$laps_raw = is_wp_error( $laps_raw ) ? array() : $laps_raw;
 
 		$data = array(
-			'profile'         => $this->normalize_profile( $accounts ),
-			'career'          => $this->normalize_career( $statistics ),
-			'top_tracks'      => $this->normalize_top_tracks( $statistics, $track_map, 5 ),
-			'clean_tracks'    => $this->normalize_clean_tracks( $statistics, $track_map, 5 ),
-			'recent_cars'     => $this->normalize_recent_cars( $statistics, $car_map, 6 ),
-			'current_season'  => array(),
-			'recent_races'    => $this->normalize_laps( $laps_raw ),
-			'irating_history' => $this->subsample_history( $this->normalize_irating_history( $accounts ), 150 ),
+			'profile'           => $this->normalize_profile( $accounts ),
+			'career'            => $this->normalize_career( $statistics ),
+			'top_tracks'        => $this->normalize_top_tracks( $statistics, $track_map, 5 ),
+			'clean_tracks'      => $this->normalize_clean_tracks( $statistics, $track_map, 5 ),
+			'recent_tracks'     => $this->normalize_recent_tracks( $statistics, $track_map, 6 ),
+			'recent_cars'       => $this->normalize_recent_cars( $statistics, $car_map, 6 ),
+			'fastest_by_track'  => $this->normalize_fastest_laps_by_track( $statistics, $track_map, $car_map, 5 ),
+			'fastest_by_car'    => $this->normalize_fastest_laps_by_car( $statistics, $car_map, $track_map, 5 ),
+			'current_season'    => array(),
+			'recent_races'      => $this->normalize_laps( $laps_raw, $car_map, $track_map ),
+			'irating_history'   => $this->subsample_history( $this->normalize_irating_history( $accounts ), 150 ),
 		);
 
 		set_transient( $cache_key, $data, $this->cache_ttl );
@@ -318,21 +321,235 @@ class Garage61_API {
 			return array();
 		}
 
-		$total_laps   = 0;
-		$total_events = 0;
-		$total_time   = 0.0;
+		$total_laps      = 0;
+		$total_events    = 0;
+		$total_time      = 0.0;
+		$total_incidents = 0;
+		$total_wins      = 0;
+		$total_top5      = 0;
+		$has_incidents   = false;
+		$has_wins        = false;
+		$has_top5        = false;
 
 		foreach ( $rows as $row ) {
 			$total_laps   += (int) ( $row['lapsDriven'] ?? $row['laps_driven'] ?? 0 );
 			$total_events += (int) ( $row['events'] ?? $row['races'] ?? 0 );
 			$total_time   += (float) ( $row['timeOnTrack'] ?? $row['time_on_track'] ?? 0 );
+
+			$inc = $row['incidents'] ?? $row['incidentPoints'] ?? $row['incident_count'] ?? null;
+			if ( null !== $inc ) {
+				$has_incidents = true;
+				$total_incidents += (int) $inc;
+			}
+
+			$wins = $row['wins'] ?? $row['victories'] ?? null;
+			if ( null !== $wins ) {
+				$has_wins = true;
+				$total_wins += (int) $wins;
+			}
+
+			$top5 = $row['top5'] ?? $row['topFive'] ?? $row['top_5'] ?? null;
+			if ( null !== $top5 ) {
+				$has_top5 = true;
+				$total_top5 += (int) $top5;
+			}
 		}
 
-		return array(
+		$out = array(
 			'starts'        => $total_events,
 			'laps'          => $total_laps,
 			'time_on_track' => $this->format_seconds( $total_time ),
 		);
+
+		if ( $has_wins ) {
+			$out['wins']    = $total_wins;
+			$out['win_pct'] = $total_events > 0
+				? number_format( ( $total_wins / $total_events ) * 100, 1 ) . '%'
+				: '0.0%';
+		}
+
+		if ( $has_top5 ) {
+			$out['top5'] = $total_top5;
+		}
+
+		if ( $has_incidents ) {
+			$out['incidents']     = $total_incidents;
+			$out['inc_per_race']  = $total_events > 0
+				? number_format( $total_incidents / $total_events, 2 )
+				: '0.00';
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Most recently driven tracks.
+	 *
+	 * @param array $stats     /me/statistics response.
+	 * @param array $track_map [id => name] map from /tracks.
+	 * @param int   $limit     Number of tracks to return.
+	 * @return array Array of { track_name, last_driven, laps }.
+	 */
+	private function normalize_recent_tracks( array $stats, array $track_map, int $limit ): array {
+		$rows = $stats['drivingStatistics'] ?? $stats['items'] ?? array();
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+
+		$grouped = array();
+		foreach ( $rows as $row ) {
+			$track_id = isset( $row['track'] ) ? (int) $row['track'] : null;
+			if ( null === $track_id ) {
+				continue;
+			}
+			$day = $row['day'] ?? $row['date'] ?? '';
+			if ( ! isset( $grouped[ $track_id ] ) ) {
+				$grouped[ $track_id ] = array( 'last_driven' => '', 'laps' => 0 );
+			}
+			if ( $day > $grouped[ $track_id ]['last_driven'] ) {
+				$grouped[ $track_id ]['last_driven'] = $day;
+			}
+			$grouped[ $track_id ]['laps'] += (int) ( $row['lapsDriven'] ?? $row['laps_driven'] ?? 0 );
+		}
+
+		uasort( $grouped, function ( $a, $b ) {
+			return strcmp( $b['last_driven'], $a['last_driven'] );
+		} );
+
+		$out = array();
+		foreach ( array_slice( $grouped, 0, $limit, true ) as $track_id => $agg ) {
+			$out[] = array(
+				'track_name'  => $track_map[ $track_id ] ?? ( 'Track #' . $track_id ),
+				'last_driven' => $agg['last_driven'],
+				'laps'        => $agg['laps'],
+			);
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Personal best lap times per track.
+	 *
+	 * Reads bestLapTime / fastestLap (and variants) from each drivingStatistics row.
+	 * Only tracks that have a valid best lap time are included.
+	 *
+	 * @param array $stats     /me/statistics response.
+	 * @param array $track_map [id => name] map from /tracks.
+	 * @param array $car_map   [id => name] map from /cars.
+	 * @param int   $limit     Number of tracks to return.
+	 * @return array Array of { track_name, best_lap, car_name }.
+	 */
+	private function normalize_fastest_laps_by_track( array $stats, array $track_map, array $car_map, int $limit ): array {
+		$rows = $stats['drivingStatistics'] ?? $stats['items'] ?? array();
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+
+		$grouped = array();
+		foreach ( $rows as $row ) {
+			$track_id = isset( $row['track'] ) ? (int) $row['track'] : null;
+			if ( null === $track_id ) {
+				continue;
+			}
+			$best = $row['bestLapTime'] ?? $row['fastestLap'] ?? $row['fastest_lap'] ?? $row['bestLap'] ?? $row['best_lap_time'] ?? null;
+			if ( null === $best || (float) $best <= 0 ) {
+				continue;
+			}
+			$best   = (float) $best;
+			$car_id = isset( $row['car'] ) ? (int) $row['car'] : null;
+
+			if ( ! isset( $grouped[ $track_id ] ) || $best < $grouped[ $track_id ]['best_time'] ) {
+				$grouped[ $track_id ] = array( 'best_time' => $best, 'car_id' => $car_id );
+			}
+		}
+
+		if ( empty( $grouped ) ) {
+			return array();
+		}
+
+		uasort( $grouped, function ( $a, $b ) {
+			return $a['best_time'] <=> $b['best_time'];
+		} );
+
+		$out = array();
+		foreach ( array_slice( $grouped, 0, $limit, true ) as $track_id => $agg ) {
+			$out[] = array(
+				'track_name' => $track_map[ $track_id ] ?? ( 'Track #' . $track_id ),
+				'best_lap'   => $this->format_lap_time( $agg['best_time'] ),
+				'car_name'   => $agg['car_id'] ? ( $car_map[ $agg['car_id'] ] ?? ( 'Car #' . $agg['car_id'] ) ) : '—',
+			);
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Personal best lap times per car (the driver's fastest lap in that car across all tracks).
+	 *
+	 * @param array $stats    /me/statistics response.
+	 * @param array $car_map  [id => name] map from /cars.
+	 * @param array $track_map [id => name] map from /tracks.
+	 * @param int   $limit    Number of cars to return.
+	 * @return array Array of { car_name, best_lap, track_name }.
+	 */
+	private function normalize_fastest_laps_by_car( array $stats, array $car_map, array $track_map, int $limit ): array {
+		$rows = $stats['drivingStatistics'] ?? $stats['items'] ?? array();
+		if ( ! is_array( $rows ) ) {
+			return array();
+		}
+
+		$grouped = array();
+		foreach ( $rows as $row ) {
+			$car_id = isset( $row['car'] ) ? (int) $row['car'] : null;
+			if ( null === $car_id ) {
+				continue;
+			}
+			$best = $row['bestLapTime'] ?? $row['fastestLap'] ?? $row['fastest_lap'] ?? $row['bestLap'] ?? $row['best_lap_time'] ?? null;
+			if ( null === $best || (float) $best <= 0 ) {
+				continue;
+			}
+			$best     = (float) $best;
+			$track_id = isset( $row['track'] ) ? (int) $row['track'] : null;
+
+			if ( ! isset( $grouped[ $car_id ] ) || $best < $grouped[ $car_id ]['best_time'] ) {
+				$grouped[ $car_id ] = array( 'best_time' => $best, 'track_id' => $track_id );
+			}
+		}
+
+		if ( empty( $grouped ) ) {
+			return array();
+		}
+
+		uasort( $grouped, function ( $a, $b ) {
+			return $a['best_time'] <=> $b['best_time'];
+		} );
+
+		$out = array();
+		foreach ( array_slice( $grouped, 0, $limit, true ) as $car_id => $agg ) {
+			$out[] = array(
+				'car_name'   => $car_map[ $car_id ] ?? ( 'Car #' . $car_id ),
+				'best_lap'   => $this->format_lap_time( $agg['best_time'] ),
+				'track_name' => $agg['track_id'] ? ( $track_map[ $agg['track_id'] ] ?? ( 'Track #' . $agg['track_id'] ) ) : '—',
+			);
+		}
+
+		return $out;
+	}
+
+	/**
+	 * Format a lap time in seconds to M:SS.mmm display format.
+	 *
+	 * @param float $seconds Raw seconds value (e.g. 82.456).
+	 * @return string E.g. "1:22.456".
+	 */
+	private function format_lap_time( float $seconds ): string {
+		if ( $seconds <= 0 ) {
+			return '—';
+		}
+		$minutes = (int) floor( $seconds / 60 );
+		$secs    = $seconds - ( $minutes * 60 );
+		return sprintf( '%d:%06.3f', $minutes, $secs );
 	}
 
 	/**
@@ -476,8 +693,13 @@ class Garage61_API {
 	 * Normalize /laps response items into the format the dashboard table expects.
 	 *
 	 * Fields mapped with multiple candidate key names to handle API variations.
+	 *
+	 * @param array $laps     Raw API response.
+	 * @param array $car_map  [id => name] for resolving car IDs.
+	 * @param array $track_map [id => name] for resolving track IDs (if track is an ID).
+	 * @return array
 	 */
-	private function normalize_laps( array $laps ): array {
+	private function normalize_laps( array $laps, array $car_map = array(), array $track_map = array() ): array {
 		$items = $laps['items'] ?? ( isset( $laps[0] ) ? $laps : array() );
 		if ( ! is_array( $items ) ) {
 			return array();
@@ -485,14 +707,42 @@ class Garage61_API {
 
 		$out = array();
 		foreach ( array_slice( $items, 0, 10 ) as $lap ) {
-			$out[] = array(
+			// Track may come as a name string or a numeric ID.
+			$track_raw  = $lap['track'] ?? $lap['track_name'] ?? $lap['trackName'] ?? '';
+			$track_name = is_numeric( $track_raw ) && isset( $track_map[ (int) $track_raw ] )
+				? $track_map[ (int) $track_raw ]
+				: (string) $track_raw;
+
+			// Car may come as a name string or numeric ID.
+			$car_raw  = $lap['car'] ?? $lap['car_id'] ?? $lap['carId'] ?? null;
+			$car_name = null;
+			if ( null !== $car_raw ) {
+				$car_name = is_numeric( $car_raw ) && isset( $car_map[ (int) $car_raw ] )
+					? $car_map[ (int) $car_raw ]
+					: ( $lap['car_name'] ?? $lap['carName'] ?? ( is_numeric( $car_raw ) ? ( 'Car #' . $car_raw ) : (string) $car_raw ) );
+			}
+
+			// Incidents.
+			$inc_raw   = $lap['incidents'] ?? $lap['incidentPoints'] ?? $lap['incident_count'] ?? null;
+			$incidents = null !== $inc_raw ? (int) $inc_raw : null;
+
+			$entry = array(
 				'date'            => $lap['date'] ?? $lap['day'] ?? $lap['timestamp'] ?? '',
 				'series_name'     => $lap['series'] ?? $lap['series_name'] ?? $lap['sessionName'] ?? '',
-				'track_name'      => $lap['track'] ?? $lap['track_name'] ?? $lap['trackName'] ?? '',
+				'track_name'      => $track_name,
 				'start_position'  => $lap['start_position'] ?? $lap['startPosition'] ?? '',
 				'finish_position' => $lap['finish_position'] ?? $lap['finishPosition'] ?? '',
 				'irating_change'  => (int) ( $lap['irating_change'] ?? $lap['ratingChange'] ?? $lap['rating_change'] ?? 0 ),
 			);
+
+			if ( null !== $car_name ) {
+				$entry['car_name'] = $car_name;
+			}
+			if ( null !== $incidents ) {
+				$entry['incidents'] = $incidents;
+			}
+
+			$out[] = $entry;
 		}
 
 		return $out;
