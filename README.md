@@ -6,17 +6,22 @@ A WordPress plugin that displays your iRacing driver statistics on any page or p
 
 ## Overview
 
-This plugin connects to the Garage61 API to pull live iRacing data and render a full stats dashboard on your WordPress site. It shows your driver profile, career statistics, current season performance, recent race results, and an interactive iRating history chart.
+This plugin connects to the Garage61 API to pull live iRacing data and render a full stats dashboard on your WordPress site. It shows your driver profile, career statistics, recent race results, track and car breakdowns, personal best lap times, and an interactive iRating history chart.
 
 ---
 
 ## Features
 
-- **Driver Profile** — Display name, license class (color-coded), iRating badge, and member-since date
-- **Career Stats** — Starts, wins, top-5 finishes, total laps, win percentage, and average finish
-- **iRating Chart** — Interactive Chart.js line chart showing your iRating history over time
-- **Current Season** — Series name, division, starts, wins, and points
-- **Recent Races** — Scrollable table of your last 10 races with date, series, track, start/finish position, and iRating delta (green for gains, red for losses)
+- **Driver Profile** — Display name, license class (color-coded badge), iRating badge, and safety rating
+- **Career Stats** — Starts, total laps, and time on track. Conditionally shows wins, win %, top-5 finishes, total incidents, and incidents-per-race when the API provides those fields
+- **iRating Chart** — Interactive Chart.js line chart showing your iRating history over the last 3 months
+- **Top Tracks** — Your five most-driven tracks by total time on track
+- **Cleanest Laps** — Your five tracks with the highest clean-lap percentage (min. 10 laps)
+- **Recent Tracks** — The six tracks you've driven most recently, in a clean date/laps table
+- **Fastest Laps by Track** — Your personal best lap time at each track with the car used (M:SS.mmm format)
+- **Fastest Laps by Car** — Your personal best lap time in each car with the track it was set at
+- **Recent Cars** — The six cars you've used most recently, in a clean date/laps table
+- **Recent Races** — Scrollable table of your last 10 races with date, series, track, start/finish position, and iRating delta (green for gains, red for losses). Conditionally adds Car and Incidents columns when the API returns those fields
 - **Two Display Methods** — Gutenberg block or `[iracing_stats]` shortcode
 - **Caching** — WordPress transient caching with configurable TTL (default 60 minutes)
 - **Dark Theme UI** — Responsive, dark-themed dashboard with fluid typography
@@ -26,7 +31,7 @@ This plugin connects to the Garage61 API to pull live iRacing data and render a 
 ## Requirements
 
 - WordPress 5.8 or later
-- PHP 7.4 or later
+- PHP 8.0 or later
 - A [Garage61](https://garage61.net) account with a Personal Access Token
 - Your iRacing Driver ID
 
@@ -82,11 +87,38 @@ API responses are cached using WordPress transients to avoid excessive API calls
 
 | Endpoint | Data |
 |---|---|
-| Driver Profile | Name, license class, iRating, safety rating, member since |
-| Career Stats | Starts, wins, top 5s, laps, win %, avg finish |
-| Current Season | Active series, division, starts, wins, points |
-| Recent Races | Last 10 race results with positions and iRating change |
-| iRating History | Historical iRating values for chart rendering |
+| `/me/accounts` | Driver name, license class, iRating, safety rating, iRating history |
+| `/me/statistics` | Career totals, per-track/car breakdowns (laps, time, incidents, fastest laps) |
+| `/cars` | Car ID → name lookup table |
+| `/tracks` | Track ID → name lookup table |
+| `/laps` | Last 10 race results with positions, iRating change, car, and incidents |
+
+---
+
+## Dashboard Sections
+
+### Career Stat Cards
+Always shown: **Starts**, **Laps**, **Time on Track**.
+Shown when the API provides the data: **Wins**, **Win %**, **Top 5s**, **Incidents**, **Inc / Race**.
+
+### iRating History Chart
+Renders the last 3 months of iRating history as an interactive line chart. Hover to see individual data points.
+
+### Track & Car Tables
+All table sections only render when data is available:
+
+| Section | Sorted by | Columns |
+|---|---|---|
+| Top Tracks | Most time on track | Track, Time on Track, Laps |
+| Cleanest Laps | Highest clean-lap % (≥10 laps) | Track, Clean %, Laps |
+| Recent Tracks | Most recently driven | Track, Last Driven, Laps |
+| Fastest Laps by Track | Fastest personal best | Track, Best Lap, Car |
+| Fastest Laps by Car | Fastest personal best | Car, Best Lap, Track |
+| Recent Cars | Most recently used | Car, Last Used, Laps |
+
+### Recent Races
+Last 10 race results. Always shows: Date, Series, Track, Start, Finish, iRating change.
+Adds **Car** and **Inc** columns automatically when the `/laps` endpoint returns those fields.
 
 ---
 
@@ -121,6 +153,22 @@ iracing-racing-stats/
 - API errors and credential warnings are only shown to logged-in administrators.
 - All output is sanitized and escaped using WordPress core functions.
 - Cache clearing uses nonce verification to prevent CSRF.
+
+---
+
+## Changelog
+
+### 1.15
+- Added **Recent Tracks** table (most recently driven tracks with last-driven date and laps)
+- Added **Fastest Laps by Track** table (personal best lap time per track, M:SS.mmm format, with car used)
+- Added **Fastest Laps by Car** table (personal best lap time per car, with track where it was set)
+- iRating history chart now shows the **last 3 months** only, so the line fills the full chart width
+- Recent Tracks and Recent Cars now use a clean **table layout** instead of card grids
+- Career stat cards conditionally show **Wins**, **Win %**, **Top 5s**, **Incidents**, and **Inc / Race** when the API returns those fields
+- Recent Races table conditionally adds **Car** and **Incidents** columns when available
+
+### 1.0.0
+- Initial release
 
 ---
 
