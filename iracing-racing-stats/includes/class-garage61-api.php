@@ -661,8 +661,15 @@ class Garage61_API {
 
 			$out = array();
 			foreach ( $rating['history'] ?? array() as $point ) {
+				$raw = $point['date'] ?? $point['timestamp'] ?? $point['when'] ?? '';
+				// Normalize to YYYY-MM-DD so Luxon parses reliably and deduplication works.
+				// The API may return Unix timestamps (seconds) or various ISO string formats.
+				if ( '' !== (string) $raw ) {
+					$ts  = is_numeric( $raw ) ? (int) $raw : strtotime( (string) $raw );
+					$raw = $ts ? gmdate( 'Y-m-d', $ts ) : (string) $raw;
+				}
 				$out[] = array(
-					'date'    => $point['date'] ?? $point['timestamp'] ?? $point['when'] ?? '',
+					'date'    => (string) $raw,
 					'irating' => (int) ( $point['rating'] ?? $point['value'] ?? $point['irating'] ?? 0 ),
 				);
 			}
@@ -686,6 +693,13 @@ class Garage61_API {
 		return $items[0] ?? array();
 	}
 
+	private const LICENSE_NAME_MAP = array(
+		'ROOKIE'             => 'R',
+		'PRO'                => 'P',
+		'WORLDCHAMPIONSHIP'  => 'WC',
+		'WORLD_CHAMPIONSHIP' => 'WC',
+	);
+
 	/**
 	 * Build a normalized profile array from /me/accounts response.
 	 *
@@ -701,22 +715,29 @@ class Garage61_API {
 		$irating         = null;
 		$safety_rating   = null;
 		$license_class   = null;
-		$safety_ratings  = array(); // all per-category safety ratings
+		$safety_ratings  = array();
 
 		foreach ( $account['ratings'] ?? array() as $rating ) {
 			$type = strtolower( $rating['type'] ?? '' );
 
 			if ( false !== strpos( $type, 'irating' ) || 'ir' === $type ) {
 				$irating = $rating['rating'] ?? null;
-			} elseif ( false !== strpos( $type, 'safety' ) || false !== strpos( $type, 'sr' ) ) {
-				$display  = $rating['ratingDisplayAs'] ?? '';
-				$category = $rating['category'] ?? $rating['licenseCategory'] ?? null;
+			} elseif (
+				false !== strpos( $type, 'safety' ) ||
+				false !== strpos( $type, 'sr' ) ||
+				false !== strpos( $type, 'license' )
+			) {
+				$display  = $rating['ratingDisplayAs'] ?? $rating['ratingDisplay'] ?? $rating['displayAs'] ?? '';
+				$category = $rating['category'] ?? $rating['licenseCategory'] ?? $rating['licenseClass'] ?? null;
 
-				if ( preg_match( '/^([A-Z]+)\s*([\d.]+)/', $display, $m ) ) {
-					$cat = $m[1];
+				// Parse display strings like "A 3.45", "Rookie 4.2", "WC 4.99".
+				if ( preg_match( '/^([A-Za-z]+)\s*([\d.]+)/', $display, $m ) ) {
+					$raw = strtoupper( $m[1] );
+					$cat = self::LICENSE_NAME_MAP[ $raw ] ?? ( strlen( $raw ) <= 2 ? $raw : substr( $raw, 0, 1 ) );
 					$sr  = $m[2];
-				} elseif ( $category && '' !== $display ) {
-					$cat = strtoupper( (string) $category );
+				} elseif ( null !== $category && '' !== (string) $category ) {
+					$raw = strtoupper( (string) $category );
+					$cat = self::LICENSE_NAME_MAP[ $raw ] ?? ( strlen( $raw ) <= 2 ? $raw : substr( $raw, 0, 1 ) );
 					$sr  = $display;
 				} else {
 					$cat = null;
