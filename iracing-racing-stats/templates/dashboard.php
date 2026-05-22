@@ -30,8 +30,10 @@ $recent_races    = $data['recent_races']    ?? array();
 $irating_history = $data['irating_history'] ?? array();
 
 // Helper: safely get a value from the API data.
-function iracing_get( array $arr, string $key, string $default = '—' ): string {
-	return isset( $arr[ $key ] ) ? esc_html( (string) $arr[ $key ] ) : esc_html( $default );
+if ( ! function_exists( 'iracing_get' ) ) {
+	function iracing_get( array $arr, string $key, string $default = '—' ): string {
+		return isset( $arr[ $key ] ) ? esc_html( (string) $arr[ $key ] ) : esc_html( $default );
+	}
 }
 
 $license_class = iracing_get( $profile, 'license_class', 'R' );
