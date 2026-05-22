@@ -80,30 +80,42 @@ $chart_id   = 'iracing-chart-' . wp_rand( 1000, 9999 );
 
 	<!-- ── Career Stat Cards ── -->
 	<div class="iracing-stats-grid">
+		<?php if ( isset( $career['starts'] ) ) : ?>
 		<div class="iracing-stat-card">
 			<div class="iracing-stat-card__value"><?php echo iracing_get( $career, 'starts', '0' ); ?></div>
 			<div class="iracing-stat-card__label">Starts</div>
 		</div>
+		<?php endif; ?>
+		<?php if ( isset( $career['wins'] ) ) : ?>
 		<div class="iracing-stat-card">
 			<div class="iracing-stat-card__value"><?php echo iracing_get( $career, 'wins', '0' ); ?></div>
 			<div class="iracing-stat-card__label">Wins</div>
 		</div>
+		<?php endif; ?>
+		<?php if ( isset( $career['top5'] ) ) : ?>
 		<div class="iracing-stat-card">
 			<div class="iracing-stat-card__value"><?php echo iracing_get( $career, 'top5', '0' ); ?></div>
 			<div class="iracing-stat-card__label">Top 5s</div>
 		</div>
+		<?php endif; ?>
+		<?php if ( isset( $career['laps'] ) ) : ?>
 		<div class="iracing-stat-card">
 			<div class="iracing-stat-card__value"><?php echo iracing_get( $career, 'laps', '0' ); ?></div>
 			<div class="iracing-stat-card__label">Laps</div>
 		</div>
+		<?php endif; ?>
+		<?php if ( isset( $career['win_pct'] ) ) : ?>
 		<div class="iracing-stat-card">
 			<div class="iracing-stat-card__value"><?php echo iracing_get( $career, 'win_pct', '0%' ); ?></div>
 			<div class="iracing-stat-card__label">Win %</div>
 		</div>
+		<?php endif; ?>
+		<?php if ( isset( $career['avg_finish'] ) ) : ?>
 		<div class="iracing-stat-card">
 			<div class="iracing-stat-card__value"><?php echo iracing_get( $career, 'avg_finish', '—' ); ?></div>
 			<div class="iracing-stat-card__label">Avg Finish</div>
 		</div>
+		<?php endif; ?>
 	</div>
 
 	<!-- ── iRating History Chart ── -->
