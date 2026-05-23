@@ -77,13 +77,13 @@ $chart_id   = 'iracing-chart-' . wp_rand( 1000, 9999 );
 		<div class="iracing-header__badges">
 			<?php if ( ! empty( $safety_ratings ) ) : ?>
 				<?php foreach ( $safety_ratings as $sr ) :
-					$sr_class  = esc_html( strtoupper( $sr['class'] ?? 'R' ) );
-					$sr_rating = esc_html( $sr['rating'] ?? '' );
-					$sr_color  = $license_color_map[ $sr_class ] ?? '#666';
+					$sr_class    = esc_html( strtoupper( $sr['class'] ?? 'R' ) );
+					$sr_rating   = esc_html( $sr['rating'] ?? '' );
+					$sr_category = esc_html( $sr['category'] ?? '' );
+					$sr_color    = $license_color_map[ $sr_class ] ?? '#666';
 				?>
 				<span class="iracing-badge iracing-badge--license" style="--license-color: <?php echo esc_attr( $sr_color ); ?>">
-					<?php echo $sr_class; ?>
-					<?php echo $sr_rating; ?>
+					<?php if ( $sr_category ) : ?><?php echo $sr_category; ?> <?php endif; ?><?php echo $sr_class; ?> <?php echo $sr_rating; ?>
 				</span>
 				<?php endforeach; ?>
 			<?php else : ?>

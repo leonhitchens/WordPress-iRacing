@@ -716,6 +716,26 @@ class Garage61_API {
 	);
 
 	/**
+	 * Maps Garage61 API category keys to the display label shown in the badge.
+	 * Only these 5 iRacing license tracks are surfaced; all others are skipped.
+	 */
+	private const IRACING_CATEGORY_LABELS = array(
+		'oval'             => 'Oval',
+		'road'             => 'Sports Car',
+		'sportscar'        => 'Sports Car',
+		'sports_car'       => 'Sports Car',
+		'sportscarracing'  => 'Sports Car',
+		'formula'          => 'Formula',
+		'formulacar'       => 'Formula',
+		'formula_car'      => 'Formula',
+		'formulacarracing' => 'Formula',
+		'dirtoval'         => 'Dirt Oval',
+		'dirt_oval'        => 'Dirt Oval',
+		'dirtroad'         => 'Dirt Road',
+		'dirt_road'        => 'Dirt Road',
+	);
+
+	/**
 	 * Build a normalized profile array from /me/accounts response.
 	 *
 	 * Response shape (from garage61 TypeScript SDK types):
@@ -742,16 +762,36 @@ class Garage61_API {
 				false !== strpos( $type, 'sr' ) ||
 				false !== strpos( $type, 'license' )
 			) {
-				$display  = $rating['ratingDisplayAs'] ?? $rating['ratingDisplay'] ?? $rating['displayAs'] ?? '';
-				$category = $rating['category'] ?? $rating['licenseCategory'] ?? $rating['licenseClass'] ?? null;
+				$display      = $rating['ratingDisplayAs'] ?? $rating['ratingDisplay'] ?? $rating['displayAs'] ?? '';
+				$category_raw = $rating['category'] ?? $rating['licenseCategory'] ?? $rating['licenseClass'] ?? null;
+
+				// Resolve the iRacing category label (Oval, Sports Car, Formula, Dirt Oval, Dirt Road).
+				// Normalise to a lowercase slug, then look up in the map.
+				// Fall back to scanning the type field (e.g. "oval_safety_rating" → "oval").
+				$cat_key = strtolower( str_replace( [ ' ', '-' ], '_', (string) ( $category_raw ?? '' ) ) );
+				$cat_key = str_replace( '_', '', $cat_key ); // strip underscores for looser matching
+				if ( '' === $cat_key ) {
+					foreach ( array_keys( self::IRACING_CATEGORY_LABELS ) as $k ) {
+						if ( false !== strpos( $type, $k ) ) {
+							$cat_key = $k;
+							break;
+						}
+					}
+				}
+				$category_label = self::IRACING_CATEGORY_LABELS[ $cat_key ] ?? null;
+
+				// Skip ratings for unrecognised categories (e.g. iRacing internal test tracks).
+				if ( null === $category_label ) {
+					continue;
+				}
 
 				// Parse display strings like "A 3.45", "Rookie 4.2", "WC 4.99".
 				if ( preg_match( '/^([A-Za-z]+)\s*([\d.]+)/', $display, $m ) ) {
 					$raw = strtoupper( $m[1] );
 					$cat = self::LICENSE_NAME_MAP[ $raw ] ?? ( strlen( $raw ) <= 2 ? $raw : substr( $raw, 0, 1 ) );
 					$sr  = $m[2];
-				} elseif ( null !== $category && '' !== (string) $category ) {
-					$raw = strtoupper( (string) $category );
+				} elseif ( null !== $category_raw && '' !== (string) $category_raw ) {
+					$raw = strtoupper( (string) $category_raw );
 					$cat = self::LICENSE_NAME_MAP[ $raw ] ?? ( strlen( $raw ) <= 2 ? $raw : substr( $raw, 0, 1 ) );
 					$sr  = $display;
 				} else {
@@ -760,8 +800,9 @@ class Garage61_API {
 				}
 
 				$safety_ratings[] = array(
-					'class'  => $cat ?? 'R',
-					'rating' => $sr,
+					'class'    => $cat ?? 'R',
+					'rating'   => $sr,
+					'category' => $category_label,
 				);
 
 				// First safety rating found becomes the primary (backward compat).
