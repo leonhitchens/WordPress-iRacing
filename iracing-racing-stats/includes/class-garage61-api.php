@@ -34,7 +34,7 @@ class Garage61_API {
 	 * Returns a structured array or WP_Error.
 	 */
 	public function get_dashboard_data(): array|WP_Error {
-		$cache_key = 'iracing_stats_dashboard_' . md5( $this->driver_id . $this->api_key );
+		$cache_key = 'iracing_stats_dashboard_v2_' . md5( $this->driver_id . $this->api_key );
 		$cached    = get_transient( $cache_key );
 
 		if ( false !== $cached ) {
