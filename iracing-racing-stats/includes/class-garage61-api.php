@@ -799,6 +799,18 @@ class Garage61_API {
 					$sr  = $display;
 				}
 
+				// Skip duplicate category labels — only keep the first entry per category.
+				$already_seen = false;
+				foreach ( $safety_ratings as $existing ) {
+					if ( $existing['category'] === $category_label ) {
+						$already_seen = true;
+						break;
+					}
+				}
+				if ( $already_seen ) {
+					continue;
+				}
+
 				$safety_ratings[] = array(
 					'class'    => $cat ?? 'R',
 					'rating'   => $sr,
