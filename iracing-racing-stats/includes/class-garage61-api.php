@@ -145,7 +145,7 @@ class Garage61_API {
 	 * Clear all cached data for this driver.
 	 */
 	public function clear_cache(): void {
-		delete_transient( 'iracing_stats_dashboard_' . md5( $this->driver_id . $this->api_key ) );
+		delete_transient( 'iracing_stats_dashboard_v3_' . md5( $this->driver_id . $this->api_key ) );
 	}
 
 	// ── Private normalization helpers ─────────────────────────────────────────
@@ -683,8 +683,12 @@ class Garage61_API {
 					}
 				}
 
+				if ( ! $ts ) {
+					continue;
+				}
+
 				$out[] = array(
-					'date'    => $ts ? gmdate( 'Y-m-d', $ts ) : (string) $raw,
+					'date'    => gmdate( 'Y-m-d', $ts ),
 					'irating' => (int) ( $point['rating'] ?? $point['value'] ?? $point['irating'] ?? 0 ),
 				);
 			}
