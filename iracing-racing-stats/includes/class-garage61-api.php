@@ -34,7 +34,7 @@ class Garage61_API {
 	 * Returns a structured array or WP_Error.
 	 */
 	public function get_dashboard_data(): array|WP_Error {
-		$cache_key = 'iracing_stats_dashboard_v2_' . md5( $this->driver_id . $this->api_key );
+		$cache_key = 'iracing_stats_dashboard_v3_' . md5( $this->driver_id . $this->api_key );
 		$cached    = get_transient( $cache_key );
 
 		if ( false !== $cached ) {
@@ -78,7 +78,7 @@ class Garage61_API {
 			'fastest_by_car'    => $this->normalize_fastest_laps_by_car( $statistics, $car_map, $track_map, 5 ),
 			'current_season'    => array(),
 			'recent_races'      => $this->normalize_laps( $laps_raw, $car_map, $track_map ),
-			'irating_history'   => $this->subsample_history( $this->filter_history_months( $this->deduplicate_history_by_date( $this->normalize_irating_history( $accounts ) ), 3 ), 150 ),
+			'irating_history'   => $this->subsample_history( $this->deduplicate_history_by_date( $this->normalize_irating_history( $accounts ) ), 150 ),
 		);
 
 		set_transient( $cache_key, $data, $this->cache_ttl );
