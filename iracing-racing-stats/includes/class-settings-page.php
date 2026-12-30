@@ -21,8 +21,9 @@ class IRacing_Settings_Page {
 			'iracing_garage61_api_key',
 			array(
 				'type'              => 'string',
-				'sanitize_callback' => 'sanitize_text_field',
+				'sanitize_callback' => array( __CLASS__, 'sanitize_api_key' ),
 				'default'           => '',
+				'show_in_rest'      => false,
 			)
 		);
 
@@ -41,7 +42,7 @@ class IRacing_Settings_Page {
 			'iracing_cache_ttl',
 			array(
 				'type'              => 'integer',
-				'sanitize_callback' => 'absint',
+				'sanitize_callback' => array( __CLASS__, 'sanitize_ttl' ),
 				'default'           => 60,
 			)
 		);
@@ -78,23 +79,40 @@ class IRacing_Settings_Page {
 		);
 	}
 
+	public static function sanitize_api_key( $value ): string {
+		$value = sanitize_text_field( (string) $value );
+		if ( '' === $value ) {
+			return (string) get_option( 'iracing_garage61_api_key', '' );
+		}
+		return $value;
+	}
+
+	public static function sanitize_ttl( $value ): int {
+		$ttl = absint( $value );
+		if ( $ttl < 1 ) {
+			$ttl = 60;
+		}
+		return min( 1440, $ttl );
+	}
+
 	public static function section_description(): void {
-		echo '<p>Enter your <a href="https://garage61.net/developer/authentication" target="_blank" rel="noopener">Garage61 Personal Access Token</a> and your iRacing Driver ID. These are stored securely in your WordPress database and never committed to the repository.</p>';
+		echo '<p>Enter your <a href="https://garage61.net/developer/authentication" target="_blank" rel="noopener noreferrer">Garage61 Personal Access Token</a> and your iRacing Driver ID. These stay in the WordPress database and are never printed on the public site.</p>';
 	}
 
 	public static function field_api_key(): void {
-		$value = get_option( 'iracing_garage61_api_key', '' );
-		$display = ! empty( $value ) ? str_repeat( '•', 20 ) . substr( $value, -4 ) : '';
+		$saved = (string) get_option( 'iracing_garage61_api_key', '' );
+		$hint  = $saved ? ( 'Saved token ending in ' . substr( $saved, -4 ) . '. Leave blank to keep it.' ) : 'Paste a new token.';
 		?>
 		<input
 			type="password"
 			name="iracing_garage61_api_key"
 			id="iracing_garage61_api_key"
-			value="<?php echo esc_attr( $value ); ?>"
+			value=""
 			class="regular-text"
 			autocomplete="new-password"
+			placeholder="<?php echo esc_attr( $saved ? '••••••••••••' : '' ); ?>"
 		/>
-		<p class="description">Your Garage61 Personal Access Token. Generate one at garage61.net → Developer → Tokens.</p>
+		<p class="description"><?php echo esc_html( $hint ); ?> Generate a token at garage61.net → Developer → Tokens.</p>
 		<?php
 	}
 
@@ -108,7 +126,7 @@ class IRacing_Settings_Page {
 			value="<?php echo esc_attr( $value ); ?>"
 			class="regular-text"
 		/>
-		<p class="description">Your Garage61 / iRacing Driver ID (numeric customer ID).</p>
+		<p class="description">Your iRacing / Garage61 Driver ID. Used as a cache key; Garage61 reads the driver from the token.</p>
 		<?php
 	}
 
@@ -119,31 +137,29 @@ class IRacing_Settings_Page {
 			type="number"
 			name="iracing_cache_ttl"
 			id="iracing_cache_ttl"
-			value="<?php echo esc_attr( $value ); ?>"
+			value="<?php echo esc_attr( (string) $value ); ?>"
 			min="1"
 			max="1440"
 			class="small-text"
 		/>
-		<p class="description">How long to cache API responses (1–1440 minutes). Default: 60.</p>
+		<p class="description">How long to cache API responses (1–1440 minutes). Default: 60. A last-good copy is kept for a week if Garage61 is down.</p>
 		<?php
 	}
 
 	public static function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			return;
+			wp_die( esc_html__( 'You do not have permission to manage these settings.', 'iracing-racing-stats' ) );
 		}
 
-		// Handle cache clear action.
 		if (
 			isset( $_POST['iracing_clear_cache'], $_POST['iracing_clear_cache_nonce'] ) &&
-			wp_verify_nonce( sanitize_key( $_POST['iracing_clear_cache_nonce'] ), 'iracing_clear_cache' )
+			wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['iracing_clear_cache_nonce'] ) ), 'iracing_clear_cache' )
 		) {
 			self::clear_all_transients();
 			echo '<div class="notice notice-success"><p>iRacing Stats cache cleared.</p></div>';
 		}
 
-		if ( isset( $_GET['settings-updated'] ) ) {
-			// Clear cache whenever settings are saved so new credentials take effect immediately.
+		if ( isset( $_GET['settings-updated'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			self::clear_all_transients();
 		}
 		?>
@@ -161,7 +177,7 @@ class IRacing_Settings_Page {
 			<hr />
 
 			<h2>Cache</h2>
-			<p>API responses are cached for <?php echo esc_html( get_option( 'iracing_cache_ttl', 60 ) ); ?> minutes. Clear the cache to fetch fresh data immediately.</p>
+			<p>API responses are cached for <?php echo esc_html( (string) get_option( 'iracing_cache_ttl', 60 ) ); ?> minutes. Clear the cache after upgrading so the new dashboard can rebuild from Garage61.</p>
 			<form method="post">
 				<?php wp_nonce_field( 'iracing_clear_cache', 'iracing_clear_cache_nonce' ); ?>
 				<input type="hidden" name="iracing_clear_cache" value="1" />
@@ -177,13 +193,13 @@ class IRacing_Settings_Page {
 		<?php
 	}
 
-	private static function clear_all_transients(): void {
+	public static function clear_all_transients(): void {
 		global $wpdb;
 		$wpdb->query(
 			$wpdb->prepare(
 				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
-				'_transient_iracing_stats_%',
-				'_transient_timeout_iracing_stats_%'
+				$wpdb->esc_like( '_transient_iracing_stats_' ) . '%',
+				$wpdb->esc_like( '_transient_timeout_iracing_stats_' ) . '%'
 			)
 		);
 	}

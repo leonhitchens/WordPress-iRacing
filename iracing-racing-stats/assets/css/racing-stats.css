@@ -1,200 +1,279 @@
-/* ─────────────────────────────────────────
-   iRacing Racing Stats — Frontend Styles
-   ───────────────────────────────────────── */
+/* Scoped dashboard styles. Inherit the theme font; do not restyle the page. */
 
-:root {
-	--ir-bg:          #0f1117;
-	--ir-bg-card:     #1a1e27;
-	--ir-bg-card-alt: #12151e;
-	--ir-border:      #2a2f3b;
-	--ir-text:        #e8eaed;
-	--ir-text-muted:  #8b95a5;
-	--ir-accent:      #4a9eff;
-	--ir-green:       #2ecc71;
-	--ir-red:         #e74c3c;
-	--ir-radius:      10px;
-	--ir-gap:         16px;
-}
-
-.iracing-dashboard {
-	font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-	background: var(--ir-bg);
-	color: var(--ir-text);
-	border-radius: var(--ir-radius);
-	padding: 28px;
-	max-width: 960px;
-	margin: 0 auto;
+.iracing-dashboard,
+.iracing-dashboard-shell,
+.iracing-stats-notice {
+	--irs-ink: #14171f;
+	--irs-muted: #5c564e;
+	--irs-line: #eadfce;
+	--irs-paper: #fffaf3;
+	--irs-card: #ffffff;
+	--irs-orange: #ff5a0a;
+	--irs-cream: #fff4e8;
+	--irs-blue: #2b6cb0;
+	--irs-up: #276749;
+	--irs-down: #c53030;
+	--irs-radius: 18px;
 	box-sizing: border-box;
+	font-family: inherit;
+	color: var(--irs-ink);
+	line-height: 1.5;
 }
 
 .iracing-dashboard *,
 .iracing-dashboard *::before,
-.iracing-dashboard *::after {
-	box-sizing: inherit;
+.iracing-dashboard *::after,
+.iracing-dashboard-shell *,
+.iracing-stats-notice * {
+	box-sizing: border-box;
 }
 
-/* ── Header ── */
-
-.iracing-header {
-	margin-bottom: 28px;
+.iracing-dashboard {
+	display: flex;
+	flex-direction: column;
+	gap: 22px;
+	width: 100%;
+	max-width: 100%;
+	margin: 0;
+	padding: 0;
+	background: transparent;
 }
 
-.iracing-header__name {
-	font-size: clamp(22px, 4vw, 32px);
+.iracing-kicker {
+	margin: 0 0 6px;
+	font-size: 12px;
 	font-weight: 700;
-	letter-spacing: -0.5px;
-	margin-bottom: 10px;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: var(--irs-orange);
 }
 
-.iracing-header__badges {
+.iracing-hero {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 8px;
-	margin-bottom: 8px;
+	justify-content: space-between;
+	gap: 18px;
+	align-items: flex-end;
+	padding-bottom: 8px;
+	border-bottom: 2px solid var(--irs-ink);
 }
 
-.iracing-badge {
+.iracing-hero__name {
+	margin: 0;
+	font-family: inherit;
+	font-size: clamp(28px, 4vw, 44px);
+	font-weight: 800;
+	letter-spacing: -0.03em;
+	line-height: 1.05;
+	color: var(--irs-ink);
+}
+
+.iracing-hero__ir {
+	margin: 0;
+	font-size: clamp(36px, 6vw, 64px);
+	font-weight: 900;
+	letter-spacing: -0.04em;
+	line-height: 0.9;
+	color: var(--irs-ink);
+}
+
+.iracing-hero__rating {
+	text-align: right;
+}
+
+.iracing-stale,
+.iracing-fixture-banner {
+	margin: 8px 0 0;
+	font-size: 13px;
+	color: var(--irs-muted);
+}
+
+.iracing-fixture-banner {
+	padding: 8px 12px;
+	border-radius: 999px;
+	background: var(--irs-cream);
+	display: inline-block;
+	width: fit-content;
+}
+
+.iracing-licenses {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.iracing-license {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 12px 14px;
+	border: 1px solid var(--irs-line);
+	border-radius: 14px;
+	background: var(--irs-card);
+}
+
+.iracing-license__class {
 	display: inline-flex;
 	align-items: center;
-	gap: 5px;
-	padding: 4px 12px;
-	border-radius: 20px;
+	justify-content: center;
+	min-width: 36px;
+	height: 36px;
+	border-radius: 10px;
+	background: var(--license-color, var(--irs-ink));
+	color: #fff;
+	font-weight: 800;
+}
+
+.iracing-license__meta {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.iracing-license__cat {
 	font-size: 13px;
-	font-weight: 600;
-	letter-spacing: 0.3px;
+	font-weight: 700;
 }
 
-.iracing-badge--license {
-	background: color-mix(in srgb, var(--license-color) 20%, transparent);
-	color: var(--license-color);
-	border: 1px solid color-mix(in srgb, var(--license-color) 50%, transparent);
+.iracing-license__sr {
+	font-size: 12px;
+	color: var(--irs-muted);
 }
-
-.iracing-badge--irating {
-	background: color-mix(in srgb, var(--ir-accent) 15%, transparent);
-	color: var(--ir-accent);
-	border: 1px solid color-mix(in srgb, var(--ir-accent) 40%, transparent);
-}
-
-.iracing-header__since {
-	font-size: 13px;
-	color: var(--ir-text-muted);
-}
-
-/* ── Career Stat Cards ── */
 
 .iracing-stats-grid {
 	display: grid;
-	grid-template-columns: repeat(3, 1fr);
-	gap: var(--ir-gap);
-	margin-bottom: 28px;
-}
-
-@media ( max-width: 560px ) {
-	.iracing-stats-grid {
-		grid-template-columns: repeat(2, 1fr);
-	}
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
 }
 
 .iracing-stat-card {
-	background: var(--ir-bg-card);
-	border: 1px solid var(--ir-border);
-	border-radius: var(--ir-radius);
-	padding: 18px 16px;
-	text-align: center;
-	transition: border-color 0.2s;
-}
-
-.iracing-stat-card:hover {
-	border-color: var(--ir-accent);
+	padding: 16px 14px 14px;
+	border-radius: var(--irs-radius);
+	background: var(--irs-cream);
 }
 
 .iracing-stat-card__value {
-	font-size: clamp(20px, 4vw, 28px);
-	font-weight: 700;
-	color: var(--ir-text);
+	font-size: clamp(22px, 3vw, 30px);
+	font-weight: 800;
+	letter-spacing: -0.03em;
 	line-height: 1;
-	margin-bottom: 6px;
 }
 
 .iracing-stat-card__label {
+	margin-top: 8px;
 	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.08em;
 	text-transform: uppercase;
-	letter-spacing: 0.8px;
-	color: var(--ir-text-muted);
+	color: var(--irs-muted);
 }
 
-/* ── Sections ── */
+.iracing-charts,
+.iracing-split {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
 
-.iracing-section {
-	margin-bottom: 28px;
+.iracing-panel {
+	margin: 0;
+	padding: 18px;
+	border: 1px solid var(--irs-line);
+	border-radius: var(--irs-radius);
+	background: var(--irs-card);
 }
 
 .iracing-section__title {
-	font-size: 14px;
-	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 1px;
-	color: var(--ir-text-muted);
 	margin: 0 0 14px;
-	padding-bottom: 10px;
-	border-bottom: 1px solid var(--ir-border);
+	font-family: inherit;
+	font-size: 13px;
+	font-weight: 800;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--irs-ink);
 }
 
-/* ── iRating Chart ── */
-
-.iracing-chart-wrap {
-	background: var(--ir-bg-card);
-	border: 1px solid var(--ir-border);
-	border-radius: var(--ir-radius);
-	padding: 20px;
-	height: 240px;
-	position: relative;
+.iracing-chart,
+.iracing-bars {
+	display: block;
+	width: 100%;
+	height: auto;
 }
 
-.iracing-chart-wrap canvas {
-	width: 100% !important;
-	height: 100% !important;
+.iracing-chart {
+	min-height: 140px;
 }
 
-/* ── Current Season ── */
-
-.iracing-season {
-	background: var(--ir-bg-card);
-	border: 1px solid var(--ir-border);
-	border-radius: var(--ir-radius);
-	padding: 18px 20px;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 12px;
-	justify-content: space-between;
+.iracing-bars {
+	min-height: 90px;
 }
 
-.iracing-season__series {
-	font-size: 16px;
+.iracing-chart-table {
+	margin-top: 10px;
+	font-size: 13px;
+}
+
+.iracing-chart-table summary {
+	cursor: pointer;
 	font-weight: 600;
-	color: var(--ir-text);
 }
 
-.iracing-season__stats {
+.iracing-chart-table table {
+	width: 100%;
+	margin-top: 8px;
+	border-collapse: collapse;
+}
+
+.iracing-chart-table th,
+.iracing-chart-table td {
+	padding: 4px 0;
+	text-align: left;
+	border-bottom: 1px solid var(--irs-line);
+}
+
+.iracing-share-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
 	display: flex;
-	flex-wrap: wrap;
-	gap: 16px;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.iracing-share-list__top {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	font-weight: 700;
 	font-size: 14px;
-	color: var(--ir-text-muted);
 }
 
-.iracing-season__stats strong {
-	color: var(--ir-text);
+.iracing-share-list__meta {
+	margin: 4px 0 0;
+	font-size: 12px;
+	color: var(--irs-muted);
 }
 
-/* ── Recent Races Table ── */
+.iracing-share-bar {
+	margin-top: 6px;
+	height: 8px;
+	border-radius: 999px;
+	background: var(--irs-cream);
+	overflow: hidden;
+}
+
+.iracing-share-bar span {
+	display: block;
+	height: 100%;
+	background: var(--irs-orange);
+	border-radius: inherit;
+}
 
 .iracing-table-wrap {
 	overflow-x: auto;
-	border: 1px solid var(--ir-border);
-	border-radius: var(--ir-radius);
 }
 
 .iracing-table {
@@ -205,105 +284,152 @@
 
 .iracing-table th,
 .iracing-table td {
-	padding: 12px 14px;
+	padding: 10px 8px;
 	text-align: left;
-	white-space: nowrap;
-}
-
-.iracing-table thead {
-	background: var(--ir-bg-card-alt);
+	border-bottom: 1px solid var(--irs-line);
+	vertical-align: top;
 }
 
 .iracing-table th {
 	font-size: 11px;
-	font-weight: 600;
+	letter-spacing: 0.08em;
 	text-transform: uppercase;
-	letter-spacing: 0.8px;
-	color: var(--ir-text-muted);
+	color: var(--irs-muted);
 }
-
-.iracing-table tbody tr {
-	border-top: 1px solid var(--ir-border);
-	transition: background 0.15s;
-}
-
-.iracing-table tbody tr:hover {
-	background: var(--ir-bg-card);
-}
-
-.iracing-irating-change {
-	font-weight: 600;
-	font-size: 13px;
-}
-
-.iracing-irating--up {
-	color: var(--ir-green);
-}
-
-.iracing-irating--down {
-	color: var(--ir-red);
-}
-
-/* ── Lap time display ── */
 
 .iracing-laptime {
-	font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
-	font-size: 13px;
-	color: var(--ir-accent);
-	letter-spacing: 0.5px;
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
 }
 
-/* ── Admin notice (editor/misconfigured) ── */
+.iracing-delta {
+	font-weight: 800;
+}
+
+.iracing-delta--up {
+	color: var(--irs-up);
+}
+
+.iracing-delta--down {
+	color: var(--irs-down);
+}
+
+.iracing-season {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.iracing-dashboard--loading,
+.iracing-dashboard--empty {
+	padding: 28px 8px;
+}
+
+.iracing-loading__title {
+	margin: 0 0 16px;
+	font-size: 22px;
+	font-weight: 800;
+}
+
+.iracing-skeleton {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 12px;
+}
+
+.iracing-skeleton span {
+	display: block;
+	height: 84px;
+	border-radius: 16px;
+	background: linear-gradient(90deg, #fff4e8, #fff, #fff4e8);
+	background-size: 200% 100%;
+	animation: iracing-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes iracing-shimmer {
+	0% { background-position: 100% 0; }
+	100% { background-position: -100% 0; }
+}
 
 .iracing-stats-notice {
-	padding: 12px 16px;
-	background: #1e2330;
-	border-left: 4px solid var(--ir-accent);
-	border-radius: 4px;
-	font-size: 14px;
-	color: var(--ir-text-muted);
+	padding: 14px 16px;
+	border-left: 4px solid var(--irs-orange);
+	background: var(--irs-cream);
+	border-radius: 8px;
+	color: var(--irs-ink);
 }
 
 .iracing-stats-notice a {
-	color: var(--ir-accent);
+	color: var(--irs-ink);
+	font-weight: 700;
 }
 
-/* ── Cars Grid ── */
-
-.iracing-cars-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--ir-gap);
+.iracing-dashboard :focus-visible,
+.iracing-chart-table summary:focus-visible {
+	outline: 3px solid var(--irs-orange);
+	outline-offset: 2px;
 }
 
-@media ( max-width: 560px ) {
-  .iracing-cars-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
+@media (max-width: 860px) {
+	.iracing-stats-grid,
+	.iracing-charts,
+	.iracing-split,
+	.iracing-skeleton {
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.iracing-hero__rating {
+		text-align: left;
+	}
 }
 
-.iracing-car-card {
-  background: var(--ir-bg-card);
-  border: 1px solid var(--ir-border);
-  border-radius: var(--ir-radius);
-  padding: 16px;
-  transition: border-color 0.2s;
+@media (max-width: 640px) {
+	.iracing-stats-grid,
+	.iracing-charts,
+	.iracing-split,
+	.iracing-licenses,
+	.iracing-skeleton {
+		grid-template-columns: 1fr;
+	}
+
+	.iracing-table thead {
+		display: none;
+	}
+
+	.iracing-table,
+	.iracing-table tbody,
+	.iracing-table tr,
+	.iracing-table td {
+		display: block;
+		width: 100%;
+	}
+
+	.iracing-table tr {
+		padding: 10px 0;
+		border-bottom: 1px solid var(--irs-line);
+	}
+
+	.iracing-table td {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		border: 0;
+		padding: 4px 0;
+	}
+
+	.iracing-table td::before {
+		content: attr(data-label);
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--irs-muted);
+	}
 }
 
-.iracing-car-card:hover {
-  border-color: var(--ir-accent);
-}
-
-.iracing-car-card__name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ir-text);
-  margin-bottom: 6px;
-  line-height: 1.3;
-}
-
-.iracing-car-card__meta {
-  font-size: 12px;
-  color: var(--ir-text-muted);
-  line-height: 1.6;
+@media (prefers-reduced-motion: reduce) {
+	.iracing-skeleton span {
+		animation: none;
+	}
 }

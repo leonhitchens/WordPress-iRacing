@@ -1,30 +1,35 @@
 .iracing-editor-placeholder {
 	display: flex;
 	flex-direction: column;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: center;
 	gap: 8px;
-	padding: 40px 24px;
-	background: #0f1117;
-	border: 2px dashed #3a3f4b;
-	border-radius: 8px;
-	text-align: center;
-	min-height: 160px;
+	padding: 28px 24px;
+	background: #fff4e8;
+	border: 2px solid #14171f;
+	border-radius: 18px;
+	text-align: left;
+	min-height: 140px;
+	font-family: inherit;
 }
 
 .iracing-editor-placeholder__icon {
-	font-size: 36px;
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: 0.14em;
+	text-transform: uppercase;
+	color: #ff5a0a;
 	line-height: 1;
 }
 
 .iracing-editor-placeholder__label {
-	font-size: 16px;
-	font-weight: 600;
-	color: #e8eaed;
+	font-size: 22px;
+	font-weight: 800;
+	color: #14171f;
 }
 
 .iracing-editor-placeholder__hint {
-	font-size: 13px;
-	color: #8b95a5;
-	max-width: 400px;
+	font-size: 14px;
+	color: #5c564e;
+	max-width: 420px;
 }

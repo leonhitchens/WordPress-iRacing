@@ -1,30 +1,23 @@
 # iRacing Racing Stats — WordPress Plugin
 
-A WordPress plugin that displays your iRacing driver statistics on any page or post using a Gutenberg block or shortcode. Built by **Leon Hitchens** using data from the [Garage61 API](https://garage61.net).
+A WordPress plugin that displays iRacing driver statistics on any page or post using a Gutenberg block or shortcode. Built by **Leon Hitchens** using data from the [Garage61 API](https://garage61.net).
 
----
-
-## Overview
-
-This plugin connects to the Garage61 API to pull live iRacing data and render a full stats dashboard on your WordPress site. It shows your driver profile, career statistics, recent race results, track and car breakdowns, personal best lap times, and an interactive iRating history chart.
+The public dashboard is designed to sit inside a normal WordPress theme: it inherits the theme font, scopes its CSS, and stays readable if Garage61 is slow or down.
 
 ---
 
 ## Features
 
-- **Driver Profile** — Display name, all license class badges (color-coded per iRacing category), iRating badge, and safety rating
-- **Career Stats** — Starts, total laps, and time on track. Conditionally shows wins, win %, top-5 finishes, total incidents, and incidents-per-race when the API provides those fields
-- **iRating Chart** — Interactive Chart.js line chart showing your iRating history, anchored to today on the right edge
-- **Top Tracks** — Your five most-driven tracks by total time on track
-- **Cleanest Laps** — Your five tracks with the highest clean-lap percentage (min. 10 laps)
-- **Recent Tracks** — The six tracks you've driven most recently, in a clean date/laps table
-- **Fastest Laps by Track** — Your personal best lap time at each track with the car used (M:SS.mmm format)
-- **Fastest Laps by Car** — Your personal best lap time in each car with the track it was set at
-- **Recent Cars** — The six cars you've used most recently, in a clean date/laps table
-- **Recent Races** — Scrollable table of your last 10 races with date, series, track, start/finish position, and iRating delta (green for gains, red for losses). Conditionally adds Car and Incidents columns when the API returns those fields
-- **Two Display Methods** — Gutenberg block or `[iracing_stats]` shortcode
-- **Caching** — WordPress transient caching with configurable TTL (default 60 minutes)
-- **Dark Theme UI** — Responsive, dark-themed dashboard with fluid typography
+- **Driver header** — name, iRating, and a license card for each iRacing category
+- **Stat cards** — starts, laps, time on track, clean-lap rate, practice vs racing time, and active days
+- **Rating trends** — inline SVG charts for iRating and safety rating (no Chart.js)
+- **Last 30 days** — daily time-on-track bars
+- **Breakdowns** — tracks, cars, and series with share bars
+- **Recent races** — from Garage61 events, with laps and car when available
+- **Best laps, cleanest tracks, recent tracks and cars**
+- **Two display methods** — Gutenberg block or `[iracing_stats]` shortcode
+- **Caching** — WordPress transients, last-good fallback, and no remote calls on a warm page load
+- **Loading and empty states** — the page never fatals or dumps an API error to visitors
 
 ---
 
@@ -39,23 +32,23 @@ This plugin connects to the Garage61 API to pull live iRacing data and render a 
 
 ## Installation
 
-1. Upload the `iracing-racing-stats` folder to your `/wp-content/plugins/` directory.
-2. Activate the plugin from the **Plugins** screen in WordPress admin.
-3. Go to **Settings → iRacing Stats** and enter your credentials.
+1. Upload the zip from **Plugins → Add New → Upload Plugin**, or copy the `iracing-racing-stats` folder to `/wp-content/plugins/`.
+2. Activate **iRacing Racing Stats**.
+3. Go to **Settings → iRacing Stats** and enter your credentials if they are not already saved.
+
+Existing tokens, Driver ID, cache TTL, shortcode, and block keep working after upgrade.
 
 ---
 
 ## Configuration
 
-Navigate to **Settings → iRacing Stats** in the WordPress admin panel.
-
 | Setting | Description |
 |---|---|
-| **Garage61 API Key** | Your Personal Access Token from garage61.net |
-| **Driver ID** | Your iRacing Driver ID |
-| **Cache Duration** | How long to cache API responses (1–1440 minutes, default 60) |
+| **Garage61 API Key** | Personal Access Token. Leave the field blank to keep the saved token. |
+| **Driver ID** | iRacing Driver ID. Used as a cache key. |
+| **Cache Duration** | 1–1440 minutes, default 60. |
 
-The settings page also includes a **Clear Cache** button to manually flush cached data. After updating the plugin it is recommended to clear the cache so fresh API data is processed through the latest normalization code.
+After upgrading, use **Clear Cache** once so the new dashboard rebuilds.
 
 ---
 
@@ -63,13 +56,15 @@ The settings page also includes a **Clear Cache** button to manually flush cache
 
 ### Gutenberg Block
 
-In the WordPress block editor, search for **"iRacing Racing Dashboard"** and insert it anywhere on a page or post.
+Search for **"iRacing Racing Dashboard"**.
 
 ### Shortcode
 
-Add `[iracing_stats]` to any page, post, or widget area.
+```
+[iracing_stats]
+```
 
-To display stats for a different driver, pass a `driver_id` attribute:
+Optional driver override (cache key only; Garage61 still uses the saved token):
 
 ```
 [iracing_stats driver_id="123456"]
@@ -79,49 +74,19 @@ To display stats for a different driver, pass a `driver_id` attribute:
 
 ## How It Works
 
-The plugin uses the **Garage61 API** as the data source for iRacing statistics. Garage61 provides a developer API that exposes iRacing member data including driver profiles, career stats, season data, and race history.
-
-API responses are cached using WordPress transients to avoid excessive API calls on each page load. The cache is automatically cleared whenever you save new settings.
-
-### Data Fetched
+The plugin talks to Garage61 with `Authorization: Bearer <token>`.
 
 | Endpoint | Data |
 |---|---|
-| `/me/accounts` | Driver name, license class, iRating, safety rating, iRating history |
-| `/me/statistics` | Career totals, per-track/car breakdowns (laps, time, incidents, fastest laps) |
-| `/cars` | Car ID → name lookup table |
-| `/tracks` | Track ID → name lookup table |
-| `/laps` | Last 10 race results with positions, iRating change, car, and incidents |
+| `/me/accounts?ratingHistory=true` | Name, licenses, iRating, rating history (`at` timestamps) |
+| `/me/statistics` | Per day / car / track / session totals |
+| `/cars`, `/tracks` | ID → name maps, cached for a day |
+| `/events` | Recent iRacing events, filtered to races |
+| `/laps` | Race laps for personal-best times (`drivers=me`, `sessionTypes=3`) |
 
----
+A warm cache is rendered on the server. A cold cache shows a loading state and fetches `/wp-json/iracing-stats/v1/dashboard` in the browser so the page HTML is not blocked on Garage61. If a refresh fails, the last good payload is shown.
 
-## Dashboard Sections
-
-### Driver Header
-Shows the driver's display name, all license class badges (one per iRacing category — Road, Oval, Dirt Road, Dirt Oval — each color-coded to its class letter), and the overall iRating badge.
-
-### Career Stat Cards
-Always shown: **Starts**, **Laps**, **Time on Track**.
-Shown when the API provides the data: **Wins**, **Win %**, **Top 5s**, **Incidents**, **Inc / Race**.
-
-### iRating History Chart
-Renders iRating history as an interactive line chart. The right edge is always anchored to today so the timeline is consistent regardless of how recently you last raced. Hover to see individual data point values.
-
-### Track & Car Tables
-All table sections only render when data is available:
-
-| Section | Sorted by | Columns |
-|---|---|---|
-| Top Tracks | Most time on track | Track, Time on Track, Laps |
-| Cleanest Laps | Highest clean-lap % (≥10 laps) | Track, Clean %, Laps |
-| Recent Tracks | Most recently driven | Track, Last Driven, Laps |
-| Fastest Laps by Track | Fastest personal best | Track, Best Lap, Car |
-| Fastest Laps by Car | Fastest personal best | Car, Best Lap, Track |
-| Recent Cars | Most recently used | Car, Last Used, Laps |
-
-### Recent Races
-Last 10 race results. Always shows: Date, Series, Track, Start, Finish, iRating change.
-Adds **Car** and **Inc** columns automatically when the `/laps` endpoint returns those fields.
+The public REST route never returns the API token.
 
 ---
 
@@ -129,55 +94,65 @@ Adds **Car** and **Inc** columns automatically when the `/laps` endpoint returns
 
 ```
 iracing-racing-stats/
-├── iracing-racing-stats.php          # Plugin entry point and hooks
+├── iracing-racing-stats.php
+├── uninstall.php
 ├── includes/
-│   ├── class-garage61-api.php        # Garage61 API client with caching
-│   ├── class-settings-page.php       # Admin settings page
-│   └── class-shortcode.php           # [iracing_stats] shortcode handler
-├── templates/
-│   └── dashboard.php                 # HTML/PHP dashboard template
-├── blocks/
-│   └── racing-dashboard/
-│       ├── block.json                # Gutenberg block metadata
-│       ├── index.js                  # Block editor registration
-│       └── editor.css                # Editor placeholder styling
+│   ├── class-garage61-api.php
+│   ├── class-renderer.php
+│   ├── class-rest.php
+│   ├── class-fixtures.php
+│   ├── class-settings-page.php
+│   └── class-shortcode.php
+├── templates/dashboard.php
+├── blocks/racing-dashboard/
 └── assets/
-    ├── css/
-    │   └── racing-stats.css          # Frontend dashboard styles
-    └── js/
-        └── racing-chart.js           # Chart.js iRating chart integration
+    ├── css/racing-stats.css
+    └── js/racing-stats.js
 ```
+
+Build an uploadable zip:
+
+```
+./scripts/build-zip.sh
+```
+
+The zip contains a top-level `iracing-racing-stats/` folder so WordPress upgrades the existing plugin in place.
 
 ---
 
 ## Security
 
-- The API key is stored in the WordPress database and never exposed in front-end output.
-- API errors and credential warnings are only shown to logged-in administrators.
-- All output is sanitized and escaped using WordPress core functions.
-- Cache clearing uses nonce verification to prevent CSRF.
+- The API key is stored in options and is not printed in front-end HTML or REST responses.
+- The settings field does not echo the saved token back into the page.
+- Cache clearing requires `manage_options` and a nonce.
+- Output is escaped. Uninstall deletes options and plugin transients.
 
 ---
 
 ## Changelog
 
+### 3.0.0
+- Redesigned the dashboard to sit on a light theme: inherited fonts, scoped CSS, license cards, stat cards, and share bars.
+- Added iRating and safety-rating trend charts as inline SVG, plus a 30-day activity chart.
+- Fixed Garage61 history parsing (`at` instead of `date`) so rating charts actually appear.
+- Fixed `/laps` query parameters (`drivers`, `sessionTypes=3`) and switched recent races to `/events`.
+- Personal-best laps now come from race laps, because `/me/statistics` does not include lap times.
+- Warm cache renders immediately. Cold cache loads asynchronously. Failures fall back to the last good data.
+- Removed Chart.js, Luxon, and the Luxon adapter from the front end.
+- Hardened settings (token is no longer echoed), REST refresh, uninstall cleanup, empty/loading states, and mobile tables.
+- Existing shortcode, block, options, and credentials are unchanged.
+
+### 2.1
+- Cache-bust and license badge fixes from the 2.0 line.
+
 ### 2.0
-- **Fixed iRating chart bunching** — The chart was rendering all data points on the left edge. Root cause: the Garage61 API returns millisecond Unix timestamps; the plugin was treating them as seconds, pushing all dates to year ~57,000, which Luxon can't parse. Date normalization now correctly detects and converts millisecond timestamps. Compact `YYYYMMDD` strings are also handled.
-- **Chart anchored to today** — The x-axis right edge is always set to today's date, giving a consistent timeline regardless of how recently the driver last raced.
-- **Multi-category license badges** — All iRacing license categories (Road, Oval, Dirt Road, Dirt Oval) now display as separate color-coded badges under the driver name. Previously only the first category was reliably captured.
-- **Hardened license class parsing** — Type detection now catches `license`-prefixed API fields in addition to `safety` and `sr`. Display string parsing is case-insensitive. Verbose class names (`Rookie`, `Pro`, `WorldChampionship`) map correctly to their iRacing letter codes. Additional fallback field names (`ratingDisplay`, `displayAs`, `licenseClass`) are checked.
+- iRating chart date handling, chart anchored to today, multi-category license badges.
 
 ### 1.15
-- Added **Recent Tracks** table (most recently driven tracks with last-driven date and laps)
-- Added **Fastest Laps by Track** table (personal best lap time per track, M:SS.mmm format, with car used)
-- Added **Fastest Laps by Car** table (personal best lap time per car, with track where it was set)
-- iRating history chart now shows the **last 3 months** only, so the line fills the full chart width
-- Recent Tracks and Recent Cars now use a clean **table layout** instead of card grids
-- Career stat cards conditionally show **Wins**, **Win %**, **Top 5s**, **Incidents**, and **Inc / Race** when the API returns those fields
-- Recent Races table conditionally adds **Car** and **Incidents** columns when available
+- Recent tracks, fastest laps, last-three-months chart window, extra career cards.
 
 ### 1.0.0
-- Initial release
+- Initial release.
 
 ---
 
@@ -185,9 +160,7 @@ iracing-racing-stats/
 
 Built by **Leon Hitchens**.
 
-Data provided by the [Garage61 API](https://garage61.net). Garage61 offers a developer API for accessing iRacing statistics — refer to the [Garage61 developer documentation](https://garage61.net/developer/endpoints) for endpoint references and authentication details used to build this plugin.
-
-iRating chart rendered using [Chart.js v4](https://www.chartjs.org/).
+Data provided by the [Garage61 API](https://garage61.net). See the [Garage61 developer documentation](https://garage61.net/developer/endpoints).
 
 ---
 
