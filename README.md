@@ -131,6 +131,14 @@ The zip contains a top-level `iracing-racing-stats/` folder so WordPress upgrade
 
 ## Changelog
 
+### 3.0.1
+- License cards now sit in two balanced full-width rows, including the common 5-license layout.
+- Cleanest tracks, recent tracks, and recent cars use a consistent table grid. A lone card goes full width.
+- Dates display as `Jun 1, 2026` in the site timezone and stay on one line.
+- Empty series cells show a muted `Practice`, `Hosted`, or `Not listed` label.
+- Warm cache pages load minified CSS only. The tiny refresh script loads only when a fetch is needed.
+- Charts keep explicit sizes and lazy rendering below the fold.
+
 ### 3.0.0
 - Redesigned the dashboard to sit on a light theme: inherited fonts, scoped CSS, license cards, stat cards, and share bars.
 - Added iRating and safety-rating trend charts as inline SVG, plus a 30-day activity chart.

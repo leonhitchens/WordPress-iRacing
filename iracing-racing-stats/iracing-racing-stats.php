@@ -3,7 +3,7 @@
  * Plugin Name: iRacing Racing Stats
  * Plugin URI:  https://github.com/leonhitchens/wordpress-iracing
  * Description: Display iRacing statistics powered by the Garage61 API as a Gutenberg block or shortcode.
- * Version:     3.0.0
+ * Version:     3.0.1
  * Author:      Leon Hitchens
  * Author URI:  https://leonhitchens.com
  * License:     GPL-2.0-or-later
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'IRACING_STATS_VERSION', '3.0.0' );
+define( 'IRACING_STATS_VERSION', '3.0.1' );
 define( 'IRACING_STATS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'IRACING_STATS_URL', plugin_dir_url( __FILE__ ) );
 
@@ -73,12 +73,20 @@ function iracing_stats_enqueue_assets() {
 		return;
 	}
 
+	$css = file_exists( IRACING_STATS_DIR . 'assets/css/racing-stats.min.css' )
+		? 'assets/css/racing-stats.min.css'
+		: 'assets/css/racing-stats.css';
+
 	wp_enqueue_style(
 		'iracing-racing-stats',
-		IRACING_STATS_URL . 'assets/css/racing-stats.css',
+		IRACING_STATS_URL . $css,
 		array(),
 		IRACING_STATS_VERSION
 	);
+
+	if ( ! iracing_stats_needs_js() ) {
+		return;
+	}
 
 	wp_enqueue_script(
 		'iracing-racing-stats',
@@ -99,6 +107,25 @@ function iracing_stats_enqueue_assets() {
 			'errorText' => __( 'Racing stats could not be loaded right now.', 'iracing-racing-stats' ),
 		)
 	);
+}
+
+/**
+ * JS is only needed when the dashboard still has to fetch or refresh.
+ */
+function iracing_stats_needs_js(): bool {
+	if ( IRacing_Stats_Fixtures::enabled() ) {
+		return false;
+	}
+
+	$driver_id = (string) get_option( 'iracing_garage61_driver_id', '' );
+	$api_key   = (string) get_option( 'iracing_garage61_api_key', '' );
+	if ( ! $driver_id || ! $api_key ) {
+		return false;
+	}
+
+	$api    = new Garage61_API( $api_key, $driver_id );
+	$cached = $api->get_cached_dashboard();
+	return ! is_array( $cached ) || ! empty( $cached['stale'] );
 }
 
 function iracing_stats_should_enqueue(): bool {

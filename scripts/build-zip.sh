@@ -20,6 +20,18 @@ tar -C "$ROOT" \
 	--exclude='*.zip' \
 	-cf - iracing-racing-stats | tar -C "$TMP" -xf -
 
+# Minify CSS for production enqueue.
+python3 - "$TMP/iracing-racing-stats/assets/css/racing-stats.css" "$TMP/iracing-racing-stats/assets/css/racing-stats.min.css" <<'PY'
+import re, sys
+src, dest = sys.argv[1], sys.argv[2]
+css = open(src, encoding='utf-8').read()
+css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
+css = re.sub(r'\s+', ' ', css)
+css = re.sub(r'\s*([{}:;,])\s*', r'\1', css)
+css = css.replace(';}', '}')
+open(dest, 'w', encoding='utf-8').write(css.strip() + '\n')
+PY
+
 (
 	cd "$TMP"
 	zip -r "$OUT_DIR/$ZIP_NAME" iracing-racing-stats >/dev/null

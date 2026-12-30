@@ -633,7 +633,7 @@ class Garage61_API {
 
 	private function format_lap_time( float $seconds ): string {
 		if ( $seconds <= 0 ) {
-			return '—';
+			return '';
 		}
 		$minutes = (int) floor( $seconds / 60 );
 		$secs    = $seconds - ( $minutes * 60 );
@@ -900,8 +900,9 @@ class Garage61_API {
 			$started = (string) ( $event['startedAt'] ?? '' );
 			$ts      = $started ? strtotime( $started ) : false;
 			$out[]   = array(
-				'date'        => $ts ? gmdate( 'Y-m-d', $ts ) : substr( $started, 0, 10 ),
+				'date'        => $ts ? wp_date( 'Y-m-d', $ts ) : substr( $started, 0, 10 ),
 				'series_name' => (string) ( $event['name'] ?? '' ),
+				'event_type'  => (int) ( $event['eventType'] ?? 0 ),
 				'track_name'  => $this->name_from_mixed( $event['track'] ?? '', array(), 'Track' ),
 				'car_name'    => $this->name_from_mixed( $event['car'] ?? '', array(), 'Car' ),
 				'laps'        => isset( $event['lapCount'] ) ? (int) $event['lapCount'] : null,
@@ -928,8 +929,9 @@ class Garage61_API {
 				$start = (string) ( $lap['startTime'] ?? '' );
 				$ts    = $start ? strtotime( $start ) : false;
 				$by_event[ $event_id ] = array(
-					'date'        => $ts ? gmdate( 'Y-m-d', $ts ) : substr( $start, 0, 10 ),
+					'date'        => $ts ? wp_date( 'Y-m-d', $ts ) : substr( $start, 0, 10 ),
 					'series_name' => (string) ( $lap['season']['name'] ?? $lap['season'] ?? '' ),
+					'event_type'  => (int) ( $lap['eventType'] ?? 0 ),
 					'track_name'  => $this->name_from_mixed( $lap['track'] ?? '', $track_map, 'Track' ),
 					'car_name'    => $this->name_from_mixed( $lap['car'] ?? '', $car_map, 'Car' ),
 					'laps'        => 0,
