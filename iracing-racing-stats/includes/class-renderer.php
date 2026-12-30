@@ -1,0 +1,168 @@
+<?php
+/**
+ * Front-end renderer for the racing dashboard.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class IRacing_Stats_Renderer {
+
+	/**
+	 * Render dashboard, loading, empty, or admin notice markup.
+	 *
+	 * @param array $atts Shortcode/block attributes.
+	 */
+	public static function render( array $atts = array() ): string {
+		$driver_id = ! empty( $atts['driver_id'] )
+			? sanitize_text_field( (string) $atts['driver_id'] )
+			: (string) get_option( 'iracing_garage61_driver_id', '' );
+		$api_key   = (string) get_option( 'iracing_garage61_api_key', '' );
+
+		if ( IRacing_Stats_Fixtures::enabled() ) {
+			return self::dashboard_html( IRacing_Stats_Fixtures::dashboard() );
+		}
+
+		if ( ! $driver_id || ! $api_key ) {
+			if ( current_user_can( 'manage_options' ) ) {
+				return self::notice(
+					sprintf(
+						/* translators: %s: settings URL */
+						__( 'iRacing Stats: add your Garage61 token and Driver ID in <a href="%s">Settings → iRacing Stats</a>.', 'iracing-racing-stats' ),
+						esc_url( admin_url( 'options-general.php?page=iracing-stats' ) )
+					)
+				);
+			}
+			return self::empty_state( __( 'Racing stats are not available yet.', 'iracing-racing-stats' ) );
+		}
+
+		$api    = new Garage61_API( $api_key, $driver_id );
+		$cached = $api->get_cached_dashboard();
+
+		if ( is_array( $cached ) ) {
+			$html = self::dashboard_html( $cached );
+			if ( ! empty( $cached['stale'] ) ) {
+				$html = self::wrap_refresh( $html, $driver_id );
+			}
+			return $html;
+		}
+
+		return self::loading_state( $driver_id );
+	}
+
+	public static function dashboard_html( array $data ): string {
+		ob_start();
+		include IRACING_STATS_DIR . 'templates/dashboard.php';
+		return (string) ob_get_clean();
+	}
+
+	public static function loading_state( string $driver_id ): string {
+		ob_start();
+		?>
+		<div class="iracing-dashboard iracing-dashboard--loading" data-iracing-load="1" data-driver-id="<?php echo esc_attr( $driver_id ); ?>" aria-busy="true" aria-live="polite">
+			<p class="iracing-kicker"><?php esc_html_e( 'On track', 'iracing-racing-stats' ); ?></p>
+			<p class="iracing-loading__title"><?php esc_html_e( 'Loading racing stats…', 'iracing-racing-stats' ); ?></p>
+			<div class="iracing-skeleton" aria-hidden="true">
+				<span></span><span></span><span></span>
+			</div>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	public static function empty_state( string $message ): string {
+		return '<div class="iracing-dashboard iracing-dashboard--empty" role="status"><p>' . esc_html( $message ) . '</p></div>';
+	}
+
+	public static function notice( string $html ): string {
+		return '<div class="iracing-stats-notice">' . wp_kses_post( $html ) . '</div>';
+	}
+
+	private static function wrap_refresh( string $html, string $driver_id ): string {
+		return '<div class="iracing-dashboard-shell" data-iracing-load="1" data-driver-id="' . esc_attr( $driver_id ) . '">' . $html . '</div>';
+	}
+
+	/**
+	 * Inline SVG sparkline / line chart.
+	 *
+	 * @param array  $points Array of numeric values in date order.
+	 * @param string $label  Accessible name.
+	 * @param string $color  Stroke color.
+	 */
+	public static function svg_line( array $points, string $label, string $color = '#FF5A0A' ): string {
+		$values = array_values( array_map( 'floatval', $points ) );
+		if ( count( $values ) < 2 ) {
+			return '';
+		}
+		$w     = 640;
+		$h     = 180;
+		$pad_x = 8;
+		$pad_y = 12;
+		$min   = min( $values );
+		$max   = max( $values );
+		$span  = ( $max - $min ) ?: 1;
+		$n     = count( $values );
+		$coords = array();
+		foreach ( $values as $i => $value ) {
+			$x        = $pad_x + ( $i / ( $n - 1 ) ) * ( $w - 2 * $pad_x );
+			$y        = $h - $pad_y - ( ( $value - $min ) / $span ) * ( $h - 2 * $pad_y );
+			$coords[] = round( $x, 2 ) . ',' . round( $y, 2 );
+		}
+		$polyline = implode( ' ', $coords );
+		$area     = $pad_x . ',' . ( $h - $pad_y ) . ' ' . $polyline . ' ' . ( $w - $pad_x ) . ',' . ( $h - $pad_y );
+
+		return sprintf(
+			'<svg class="iracing-chart" viewBox="0 0 %1$d %2$d" role="img" aria-label="%3$s" preserveAspectRatio="none"><polygon points="%4$s" fill="%5$s" opacity="0.14"></polygon><polyline points="%6$s" fill="none" stroke="%5$s" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></polyline></svg>',
+			$w,
+			$h,
+			esc_attr( $label ),
+			esc_attr( $area ),
+			esc_attr( $color ),
+			esc_attr( $polyline )
+		);
+	}
+
+	/**
+	 * Daily activity bars.
+	 *
+	 * @param array $days Array of { date, seconds }.
+	 */
+	public static function svg_bars( array $days ): string {
+		if ( empty( $days ) ) {
+			return '';
+		}
+		$max = 1;
+		foreach ( $days as $day ) {
+			$max = max( $max, (int) ( $day['seconds'] ?? 0 ) );
+		}
+		$n     = count( $days );
+		$w     = 640;
+		$h     = 120;
+		$gap   = 3;
+		$bar_w = ( $w - ( $gap * ( $n - 1 ) ) ) / $n;
+		$rects = '';
+		foreach ( $days as $i => $day ) {
+			$seconds = (int) ( $day['seconds'] ?? 0 );
+			$bh      = $seconds > 0 ? max( 4, ( $seconds / $max ) * ( $h - 8 ) ) : 2;
+			$x       = $i * ( $bar_w + $gap );
+			$y       = $h - $bh;
+			$fill    = $seconds > 0 ? '#FF5A0A' : '#E8D9C8';
+			$title   = sprintf(
+				'%s: %s',
+				$day['date'] ?? '',
+				$seconds ? gmdate( 'G\h i\m', $seconds ) : '0m'
+			);
+			$rects  .= sprintf(
+				'<rect x="%s" y="%s" width="%s" height="%s" rx="2" fill="%s"><title>%s</title></rect>',
+				esc_attr( (string) round( $x, 2 ) ),
+				esc_attr( (string) round( $y, 2 ) ),
+				esc_attr( (string) round( $bar_w, 2 ) ),
+				esc_attr( (string) round( $bh, 2 ) ),
+				esc_attr( $fill ),
+				esc_html( $title )
+			);
+		}
+		return '<svg class="iracing-bars" viewBox="0 0 ' . (int) $w . ' ' . (int) $h . '" role="img" aria-label="' . esc_attr__( 'Time on track over the last 30 days', 'iracing-racing-stats' ) . '" preserveAspectRatio="none">' . $rects . '</svg>';
+	}
+}
