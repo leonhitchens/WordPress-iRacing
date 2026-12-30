@@ -57,6 +57,74 @@ class IRacing_Stats_Renderer {
 		return (string) ob_get_clean();
 	}
 
+	/**
+	 * Format a stored ISO date or timestamp for display.
+	 * Uses the site timezone. Never returns ISO or an em dash.
+	 */
+	public static function format_date( $raw ): string {
+		$raw = is_string( $raw ) || is_numeric( $raw ) ? trim( (string) $raw ) : '';
+		if ( '' === $raw ) {
+			return self::missing_label();
+		}
+
+		$tz = wp_timezone();
+		try {
+			if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $raw ) ) {
+				$dt = new DateTimeImmutable( $raw . ' 12:00:00', $tz );
+			} elseif ( is_numeric( $raw ) ) {
+				$ts = (int) $raw;
+				if ( $ts > 10000000000 ) {
+					$ts = (int) round( $ts / 1000 );
+				}
+				$dt = ( new DateTimeImmutable( '@' . $ts ) )->setTimezone( $tz );
+			} else {
+				$dt = new DateTimeImmutable( $raw, $tz );
+			}
+		} catch ( Exception $e ) {
+			return self::missing_label();
+		}
+
+		return wp_date( 'M j, Y', $dt->getTimestamp(), $tz );
+	}
+
+	public static function missing_label(): string {
+		return __( 'Not listed', 'iracing-racing-stats' );
+	}
+
+	/**
+	 * Series name, or a muted fallback when the API left it blank.
+	 *
+	 * @param array $race Race row.
+	 */
+	public static function series_label( array $race ): array {
+		$name = trim( (string) ( $race['series_name'] ?? '' ) );
+		if ( '' !== $name ) {
+			return array(
+				'text'  => $name,
+				'muted' => false,
+			);
+		}
+
+		$type = (int) ( $race['event_type'] ?? 0 );
+		if ( 2 === $type ) {
+			$text = __( 'Practice', 'iracing-racing-stats' );
+		} elseif ( in_array( $type, array( 3, 4, 5 ), true ) ) {
+			$text = __( 'Hosted', 'iracing-racing-stats' );
+		} else {
+			$text = self::missing_label();
+		}
+
+		return array(
+			'text'  => $text,
+			'muted' => true,
+		);
+	}
+
+	public static function display_text( $value ): string {
+		$text = trim( (string) $value );
+		return '' === $text ? self::missing_label() : $text;
+	}
+
 	public static function loading_state( string $driver_id ): string {
 		ob_start();
 		?>
@@ -113,7 +181,7 @@ class IRacing_Stats_Renderer {
 		$area     = $pad_x . ',' . ( $h - $pad_y ) . ' ' . $polyline . ' ' . ( $w - $pad_x ) . ',' . ( $h - $pad_y );
 
 		return sprintf(
-			'<svg class="iracing-chart" viewBox="0 0 %1$d %2$d" role="img" aria-label="%3$s" preserveAspectRatio="none"><polygon points="%4$s" fill="%5$s" opacity="0.14"></polygon><polyline points="%6$s" fill="none" stroke="%5$s" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></polyline></svg>',
+			'<svg class="iracing-chart" width="%1$d" height="%2$d" viewBox="0 0 %1$d %2$d" role="img" aria-label="%3$s" preserveAspectRatio="none"><polygon points="%4$s" fill="%5$s" opacity="0.14"></polygon><polyline points="%6$s" fill="none" stroke="%5$s" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"></polyline></svg>',
 			$w,
 			$h,
 			esc_attr( $label ),
@@ -163,6 +231,6 @@ class IRacing_Stats_Renderer {
 				esc_html( $title )
 			);
 		}
-		return '<svg class="iracing-bars" viewBox="0 0 ' . (int) $w . ' ' . (int) $h . '" role="img" aria-label="' . esc_attr__( 'Time on track over the last 30 days', 'iracing-racing-stats' ) . '" preserveAspectRatio="none">' . $rects . '</svg>';
+		return '<svg class="iracing-bars" width="' . (int) $w . '" height="' . (int) $h . '" viewBox="0 0 ' . (int) $w . ' ' . (int) $h . '" role="img" aria-label="' . esc_attr__( 'Time on track over the last 30 days', 'iracing-racing-stats' ) . '" preserveAspectRatio="none">' . $rects . '</svg>';
 	}
 }
