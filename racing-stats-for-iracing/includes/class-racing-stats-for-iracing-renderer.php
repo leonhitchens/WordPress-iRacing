@@ -1,27 +1,33 @@
 <?php
 /**
  * Front-end renderer for the racing dashboard.
+ *
+ * @package Racing_Stats_For_IRacing
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class IRacing_Stats_Renderer {
+/**
+ * Racing Stats For IRacing Renderer.
+ */
+class Racing_Stats_For_IRacing_Renderer {
 
 	/**
 	 * Render dashboard, loading, empty, or admin notice markup.
 	 *
 	 * @param array $atts Shortcode/block attributes.
+	 * @return string Result.
 	 */
 	public static function render( array $atts = array() ): string {
 		$driver_id = ! empty( $atts['driver_id'] )
-			? sanitize_text_field( (string) $atts['driver_id'] )
-			: (string) get_option( 'iracing_garage61_driver_id', '' );
-		$api_key   = (string) get_option( 'iracing_garage61_api_key', '' );
+			? racing_stats_for_iracing_sanitize_driver_id( (string) $atts['driver_id'] )
+			: Racing_Stats_For_IRacing_Options::get_driver_id();
+		$api_key   = Racing_Stats_For_IRacing_Options::get_api_key();
 
-		if ( IRacing_Stats_Fixtures::enabled() ) {
-			return self::dashboard_html( IRacing_Stats_Fixtures::dashboard() );
+		if ( Racing_Stats_For_IRacing_Fixtures::enabled() ) {
+			return self::dashboard_html( Racing_Stats_For_IRacing_Fixtures::dashboard() );
 		}
 
 		if ( ! $driver_id || ! $api_key ) {
@@ -29,15 +35,15 @@ class IRacing_Stats_Renderer {
 				return self::notice(
 					sprintf(
 						/* translators: %s: settings URL */
-						__( 'iRacing Stats: add your Garage61 token and Driver ID in <a href="%s">Settings → iRacing Stats</a>.', 'iracing-racing-stats' ),
-						esc_url( admin_url( 'options-general.php?page=iracing-stats' ) )
+						__( 'Racing Stats: add your Garage61 token and Driver ID in <a href="%s">Settings → Racing Stats</a>.', 'racing-stats-for-iracing' ),
+						esc_url( admin_url( 'options-general.php?page=racing-stats-for-iracing' ) )
 					)
 				);
 			}
-			return self::empty_state( __( 'Racing stats are not available yet.', 'iracing-racing-stats' ) );
+			return self::empty_state( __( 'Racing stats are not available yet.', 'racing-stats-for-iracing' ) );
 		}
 
-		$api    = new Garage61_API( $api_key, $driver_id );
+		$api    = new Racing_Stats_For_IRacing_API( $api_key, $driver_id );
 		$cached = $api->get_cached_dashboard();
 
 		if ( is_array( $cached ) ) {
@@ -51,15 +57,25 @@ class IRacing_Stats_Renderer {
 		return self::loading_state( $driver_id );
 	}
 
+	/**
+	 * Render the dashboard template.
+	 *
+	 * @param array $data Dashboard payload.
+	 * @return string Result.
+	 */
 	public static function dashboard_html( array $data ): string {
 		ob_start();
-		include IRACING_STATS_DIR . 'templates/dashboard.php';
+		require_once RACING_STATS_FOR_IRACING_DIR . 'templates/dashboard.php';
+		racing_stats_for_iracing_include_dashboard( $data );
 		return (string) ob_get_clean();
 	}
 
 	/**
 	 * Format a stored ISO date or timestamp for display.
 	 * Uses the site timezone. Never returns ISO or an em dash.
+	 *
+	 * @param mixed $raw Parameter.
+	 * @return string Result.
 	 */
 	public static function format_date( $raw ): string {
 		$raw = is_string( $raw ) || is_numeric( $raw ) ? trim( (string) $raw ) : '';
@@ -87,14 +103,20 @@ class IRacing_Stats_Renderer {
 		return wp_date( 'M j, Y', $dt->getTimestamp(), $tz );
 	}
 
+	/**
+	 * Missing label.
+	 *
+	 * @return string Result.
+	 */
 	public static function missing_label(): string {
-		return __( 'Not listed', 'iracing-racing-stats' );
+		return __( 'Not listed', 'racing-stats-for-iracing' );
 	}
 
 	/**
 	 * Series name, or a muted fallback when the API left it blank.
 	 *
 	 * @param array $race Race row.
+	 * @return array Result.
 	 */
 	public static function series_label( array $race ): array {
 		$name = trim( (string) ( $race['series_name'] ?? '' ) );
@@ -107,9 +129,9 @@ class IRacing_Stats_Renderer {
 
 		$type = (int) ( $race['event_type'] ?? 0 );
 		if ( 2 === $type ) {
-			$text = __( 'Practice', 'iracing-racing-stats' );
+			$text = __( 'Practice', 'racing-stats-for-iracing' );
 		} elseif ( in_array( $type, array( 3, 4, 5 ), true ) ) {
-			$text = __( 'Hosted', 'iracing-racing-stats' );
+			$text = __( 'Hosted', 'racing-stats-for-iracing' );
 		} else {
 			$text = self::missing_label();
 		}
@@ -120,17 +142,29 @@ class IRacing_Stats_Renderer {
 		);
 	}
 
+	/**
+	 * Display text.
+	 *
+	 * @param mixed $value Parameter.
+	 * @return string Result.
+	 */
 	public static function display_text( $value ): string {
 		$text = trim( (string) $value );
 		return '' === $text ? self::missing_label() : $text;
 	}
 
+	/**
+	 * Loading state.
+	 *
+	 * @param string $driver_id Parameter.
+	 * @return string Result.
+	 */
 	public static function loading_state( string $driver_id ): string {
 		ob_start();
 		?>
 		<div class="iracing-dashboard iracing-dashboard--loading" data-iracing-load="1" data-driver-id="<?php echo esc_attr( $driver_id ); ?>" aria-busy="true" aria-live="polite">
-			<p class="iracing-kicker"><?php esc_html_e( 'On track', 'iracing-racing-stats' ); ?></p>
-			<p class="iracing-loading__title"><?php esc_html_e( 'Loading racing stats…', 'iracing-racing-stats' ); ?></p>
+			<p class="iracing-kicker"><?php esc_html_e( 'On track', 'racing-stats-for-iracing' ); ?></p>
+			<p class="iracing-loading__title"><?php esc_html_e( 'Loading racing stats…', 'racing-stats-for-iracing' ); ?></p>
 			<div class="iracing-skeleton" aria-hidden="true">
 				<span></span><span></span><span></span>
 			</div>
@@ -139,14 +173,33 @@ class IRacing_Stats_Renderer {
 		return (string) ob_get_clean();
 	}
 
+	/**
+	 * Empty state.
+	 *
+	 * @param string $message Parameter.
+	 * @return string Result.
+	 */
 	public static function empty_state( string $message ): string {
 		return '<div class="iracing-dashboard iracing-dashboard--empty" role="status"><p>' . esc_html( $message ) . '</p></div>';
 	}
 
+	/**
+	 * Notice.
+	 *
+	 * @param string $html Parameter.
+	 * @return string Result.
+	 */
 	public static function notice( string $html ): string {
 		return '<div class="iracing-stats-notice">' . wp_kses_post( $html ) . '</div>';
 	}
 
+	/**
+	 * Wrap refresh.
+	 *
+	 * @param string $html Parameter.
+	 * @param string $driver_id Parameter.
+	 * @return string Result.
+	 */
 	private static function wrap_refresh( string $html, string $driver_id ): string {
 		return '<div class="iracing-dashboard-shell" data-iracing-load="1" data-driver-id="' . esc_attr( $driver_id ) . '">' . $html . '</div>';
 	}
@@ -157,20 +210,21 @@ class IRacing_Stats_Renderer {
 	 * @param array  $points Array of numeric values in date order.
 	 * @param string $label  Accessible name.
 	 * @param string $color  Stroke color.
+	 * @return string Result.
 	 */
 	public static function svg_line( array $points, string $label, string $color = '#FF5A0A' ): string {
 		$values = array_values( array_map( 'floatval', $points ) );
 		if ( count( $values ) < 2 ) {
 			return '';
 		}
-		$w     = 640;
-		$h     = 180;
-		$pad_x = 8;
-		$pad_y = 12;
-		$min   = min( $values );
-		$max   = max( $values );
-		$span  = ( $max - $min ) ?: 1;
-		$n     = count( $values );
+		$w      = 640;
+		$h      = 180;
+		$pad_x  = 8;
+		$pad_y  = 12;
+		$min    = min( $values );
+		$max    = max( $values );
+		$span   = ( $max - $min ) ? ( $max - $min ) : 1;
+		$n      = count( $values );
 		$coords = array();
 		foreach ( $values as $i => $value ) {
 			$x        = $pad_x + ( $i / ( $n - 1 ) ) * ( $w - 2 * $pad_x );
@@ -195,6 +249,7 @@ class IRacing_Stats_Renderer {
 	 * Daily activity bars.
 	 *
 	 * @param array $days Array of { date, seconds }.
+	 * @return string Result.
 	 */
 	public static function svg_bars( array $days ): string {
 		if ( empty( $days ) ) {
@@ -231,6 +286,6 @@ class IRacing_Stats_Renderer {
 				esc_html( $title )
 			);
 		}
-		return '<svg class="iracing-bars" width="' . (int) $w . '" height="' . (int) $h . '" viewBox="0 0 ' . (int) $w . ' ' . (int) $h . '" role="img" aria-label="' . esc_attr__( 'Time on track over the last 30 days', 'iracing-racing-stats' ) . '" preserveAspectRatio="none">' . $rects . '</svg>';
+		return '<svg class="iracing-bars" width="' . (int) $w . '" height="' . (int) $h . '" viewBox="0 0 ' . (int) $w . ' ' . (int) $h . '" role="img" aria-label="' . esc_attr__( 'Time on track over the last 30 days', 'racing-stats-for-iracing' ) . '" preserveAspectRatio="none">' . $rects . '</svg>';
 	}
 }

@@ -1,44 +1,29 @@
 #!/usr/bin/env bash
-# Build an uploadable WordPress plugin zip.
-# Top-level folder is iracing-racing-stats so it upgrades in place.
+# Build an uploadable WordPress plugin zip for the WordPress.org slug.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PLUGIN_DIR="$ROOT/iracing-racing-stats"
+PLUGIN_DIR="$ROOT/racing-stats-for-iracing"
 OUT_DIR="${1:-$ROOT/dist}"
-VERSION="$(php -r "echo preg_match('/Version:\\s+([0-9.]+)/', file_get_contents('$PLUGIN_DIR/iracing-racing-stats.php'), \$m) ? \$m[1] : '0';")"
-ZIP_NAME="iracing-racing-stats-${VERSION}.zip"
+VERSION="$(php -r "echo preg_match('/Version:\\s+([0-9.]+)/', file_get_contents('$PLUGIN_DIR/racing-stats-for-iracing.php'), \$m) ? \$m[1] : '0';")"
+ZIP_NAME="racing-stats-for-iracing-${VERSION}.zip"
 
 mkdir -p "$OUT_DIR"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-mkdir -p "$TMP/iracing-racing-stats"
-# Copy plugin files, skip local junk.
+mkdir -p "$TMP/racing-stats-for-iracing"
 tar -C "$ROOT" \
-	--exclude='iracing-racing-stats/.git' \
+	--exclude='racing-stats-for-iracing/.git' \
 	--exclude='*.zip' \
-	-cf - iracing-racing-stats | tar -C "$TMP" -xf -
-
-# Minify CSS for production enqueue.
-python3 - "$TMP/iracing-racing-stats/assets/css/racing-stats.css" "$TMP/iracing-racing-stats/assets/css/racing-stats.min.css" <<'PY'
-import re, sys
-src, dest = sys.argv[1], sys.argv[2]
-css = open(src, encoding='utf-8').read()
-css = re.sub(r'/\*.*?\*/', '', css, flags=re.S)
-css = re.sub(r'\s+', ' ', css)
-css = re.sub(r'\s*([{}:;,])\s*', r'\1', css)
-css = css.replace(';}', '}')
-open(dest, 'w', encoding='utf-8').write(css.strip() + '\n')
-PY
+	-cf - racing-stats-for-iracing | tar -C "$TMP" -xf -
 
 (
 	cd "$TMP"
-	zip -r "$OUT_DIR/$ZIP_NAME" iracing-racing-stats >/dev/null
+	zip -r "$OUT_DIR/$ZIP_NAME" racing-stats-for-iracing >/dev/null
 )
 
-# Also write a stable filename for uploads.
-cp "$OUT_DIR/$ZIP_NAME" "$OUT_DIR/iracing-racing-stats.zip"
+cp "$OUT_DIR/$ZIP_NAME" "$OUT_DIR/racing-stats-for-iracing.zip"
 
 echo "Built $OUT_DIR/$ZIP_NAME"
-unzip -l "$OUT_DIR/$ZIP_NAME" | head -20
+unzip -l "$OUT_DIR/$ZIP_NAME" | head -30

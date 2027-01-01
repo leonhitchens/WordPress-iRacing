@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<ruleset name="Racing Stats for iRacing">
+	<description>WordPress coding standards for Racing Stats for iRacing.</description>
+	<file>racing-stats-for-iracing</file>
+	<exclude-pattern>*/vendor/*</exclude-pattern>
+	<exclude-pattern>*/blocks/racing-dashboard/index.asset.php</exclude-pattern>
+	<arg name="extensions" value="php"/>
+	<arg value="sp"/>
+	<config name="minimum_supported_wp_version" value="5.8"/>
+	<config name="testVersion" value="8.0-"/>
+	<rule ref="WordPress"/>
+	<rule ref="PHPCompatibilityWP"/>
+	<rule ref="WordPress.NamingConventions.PrefixAllGlobals">
+		<properties>
+			<property name="prefixes" type="array">
+				<element value="racing_stats_for_iracing"/>
+				<element value="Racing_Stats_For_IRacing"/>
+				<element value="RACING_STATS_FOR_IRACING"/>
+			</property>
+		</properties>
+	</rule>
+	<rule ref="WordPress.WP.I18n">
+		<properties>
+			<property name="text_domain" type="array">
+				<element value="racing-stats-for-iracing"/>
+			</property>
+		</properties>
+	</rule>
+</ruleset>

@@ -7,15 +7,20 @@
 		}
 		node.setAttribute( 'data-iracing-loaded', '1' );
 
-		var rest = ( window.iRacingStats && window.iRacingStats.restUrl ) || '';
+		var config = window.racingStatsForIracing || {};
+		var rest = config.restUrl || '';
 		if ( ! rest ) {
 			return;
 		}
 
 		var driverId = node.getAttribute( 'data-driver-id' ) || '';
 		var url = rest + ( rest.indexOf( '?' ) === -1 ? '?' : '&' ) + 'driver_id=' + encodeURIComponent( driverId );
+		var request = { credentials: 'same-origin' };
+		if ( config.nonce ) {
+			request.headers = { 'X-WP-Nonce': config.nonce };
+		}
 
-		fetch( url, { credentials: 'same-origin' } )
+		fetch( url, request )
 			.then( function ( res ) {
 				return res.json();
 			} )
@@ -34,7 +39,7 @@
 				node.removeAttribute( 'aria-busy' );
 				var title = node.querySelector( '.iracing-loading__title' );
 				if ( title ) {
-					title.textContent = ( window.iRacingStats && window.iRacingStats.errorText ) || 'Racing stats could not be loaded right now.';
+					title.textContent = config.errorText || 'Racing stats could not be loaded right now.';
 				}
 			} );
 	}

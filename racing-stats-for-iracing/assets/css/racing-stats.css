@@ -455,9 +455,13 @@
 		grid-template-columns: 1fr;
 	}
 
+	.iracing-licenses .iracing-license,
 	.iracing-licenses[data-count] .iracing-license,
-	.iracing-licenses[data-count="5"] .iracing-license:last-child {
-		grid-column: auto;
+	.iracing-licenses[data-count="5"] .iracing-license:nth-child(-n+3),
+	.iracing-licenses[data-count="5"] .iracing-license:nth-child(n+4),
+	.iracing-licenses[data-count="5"] .iracing-license:last-child,
+	.iracing-licenses[data-count="6"] .iracing-license {
+		grid-column: 1 / -1;
 	}
 
 	.iracing-col-date { width: 7.8rem; }

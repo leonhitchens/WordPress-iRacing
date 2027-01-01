@@ -1,0 +1,18 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "racing-stats-for-iracing/racing-dashboard",
+	"version": "3.1.0",
+	"title": "Racing Dashboard",
+	"category": "widgets",
+	"icon": "flag",
+	"description": "Display a racing stats dashboard powered by Garage61.",
+	"keywords": ["racing", "stats", "dashboard"],
+	"textdomain": "racing-stats-for-iracing",
+	"editorScript": "file:./index.js",
+	"editorStyle": "file:./editor.css",
+	"supports": {
+		"html": false,
+		"align": ["wide", "full"]
+	}
+}

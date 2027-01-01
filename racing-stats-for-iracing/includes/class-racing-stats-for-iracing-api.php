@@ -7,30 +7,55 @@
  *
  * Responses are cached in WordPress transients. A longer-lived "last good"
  * copy is kept so the public page can still render if Garage61 is down.
+ *
+ * @package Racing_Stats_For_IRacing
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class Garage61_API {
+/**
+ * Racing Stats For IRacing API.
+ */
+class Racing_Stats_For_IRacing_API {
 
-	const BASE_URL          = 'https://garage61.net/api/v1';
-	const CACHE_VERSION     = 'v3';
-	const LOOKUP_TTL        = DAY_IN_SECONDS;
-	const STALE_TTL         = WEEK_IN_SECONDS;
-	const REQUEST_TIMEOUT   = 8;
-	const LOCK_TTL          = 30;
+	const BASE_URL        = 'https://garage61.net/api/v1';
+	const CACHE_VERSION   = 'v3';
+	const LOOKUP_TTL      = DAY_IN_SECONDS;
+	const STALE_TTL       = WEEK_IN_SECONDS;
+	const REQUEST_TIMEOUT = 8;
+	const LOCK_TTL        = 30;
 
+	/**
+	 * API key.
+	 *
+	 * @var string
+	 */
 	private string $api_key;
+	/**
+	 * Driver ID.
+	 *
+	 * @var string
+	 */
 	private string $driver_id;
-	private int    $cache_ttl;
+	/**
+	 * Cache TTL.
+	 *
+	 * @var int
+	 */
+	private int $cache_ttl;
 
+	/**
+	 * Construct.
+	 *
+	 * @param string $api_key Parameter.
+	 * @param string $driver_id Parameter.
+	 */
 	public function __construct( string $api_key, string $driver_id ) {
 		$this->api_key   = $api_key;
 		$this->driver_id = $driver_id;
-		$minutes         = (int) get_option( 'iracing_cache_ttl', 60 );
-		$minutes         = max( 1, min( 1440, $minutes ) );
+		$minutes         = Racing_Stats_For_IRacing_Options::get_cache_ttl();
 		$this->cache_ttl = $minutes * MINUTE_IN_SECONDS;
 	}
 
@@ -41,8 +66,8 @@ class Garage61_API {
 	 * @return array|WP_Error
 	 */
 	public function get_dashboard_data( bool $allow_fetch = true ): array|WP_Error {
-		if ( IRacing_Stats_Fixtures::enabled() ) {
-			return IRacing_Stats_Fixtures::dashboard();
+		if ( Racing_Stats_For_IRacing_Fixtures::enabled() ) {
+			return Racing_Stats_For_IRacing_Fixtures::dashboard();
 		}
 
 		$fresh = get_transient( $this->fresh_key() );
@@ -57,7 +82,7 @@ class Garage61_API {
 				$stale['stale'] = true;
 				return $stale;
 			}
-			return new WP_Error( 'iracing_cache_miss', 'No cached racing stats yet.' );
+			return new WP_Error( 'racing_stats_for_iracing_cache_miss', 'No cached racing stats yet.' );
 		}
 
 		if ( get_transient( $this->lock_key() ) ) {
@@ -94,8 +119,8 @@ class Garage61_API {
 	 * @return array|null
 	 */
 	public function get_cached_dashboard(): ?array {
-		if ( IRacing_Stats_Fixtures::enabled() ) {
-			return IRacing_Stats_Fixtures::dashboard();
+		if ( Racing_Stats_For_IRacing_Fixtures::enabled() ) {
+			return Racing_Stats_For_IRacing_Fixtures::dashboard();
 		}
 		$fresh = get_transient( $this->fresh_key() );
 		if ( is_array( $fresh ) ) {
@@ -110,6 +135,11 @@ class Garage61_API {
 		return null;
 	}
 
+	/**
+	 * Get driver profile.
+	 *
+	 * @return array|WP_Error Result.
+	 */
 	public function get_driver_profile(): array|WP_Error {
 		$accounts = $this->request( '/me/accounts', array( 'ratingHistory' => 'false' ) );
 		if ( is_wp_error( $accounts ) ) {
@@ -118,6 +148,11 @@ class Garage61_API {
 		return $this->normalize_profile( $accounts );
 	}
 
+	/**
+	 * Get career stats.
+	 *
+	 * @return array|WP_Error Result.
+	 */
 	public function get_career_stats(): array|WP_Error {
 		$stats = $this->request( '/me/statistics' );
 		if ( is_wp_error( $stats ) ) {
@@ -126,10 +161,21 @@ class Garage61_API {
 		return $this->normalize_career( $stats );
 	}
 
+	/**
+	 * Get current season.
+	 *
+	 * @return array|WP_Error Result.
+	 */
 	public function get_current_season(): array|WP_Error {
 		return array();
 	}
 
+	/**
+	 * Get recent races.
+	 *
+	 * @param int $limit Parameter.
+	 * @return array|WP_Error Result.
+	 */
 	public function get_recent_races( int $limit = 10 ): array|WP_Error {
 		$events = $this->request(
 			'/events',
@@ -144,6 +190,11 @@ class Garage61_API {
 		return $this->normalize_events( $events, $limit );
 	}
 
+	/**
+	 * Get irating history.
+	 *
+	 * @return array|WP_Error Result.
+	 */
 	public function get_irating_history(): array|WP_Error {
 		$accounts = $this->request( '/me/accounts', array( 'ratingHistory' => 'true' ) );
 		if ( is_wp_error( $accounts ) ) {
@@ -152,14 +203,22 @@ class Garage61_API {
 		return $this->normalize_rating_history( $accounts, 'irating' );
 	}
 
+	/**
+	 * Clear cache.
+	 */
 	public function clear_cache(): void {
 		delete_transient( $this->fresh_key() );
 		delete_transient( $this->stale_key() );
 		delete_transient( $this->lock_key() );
-		delete_transient( 'iracing_stats_dashboard_' . md5( $this->driver_id . $this->api_key ) );
-		delete_transient( 'iracing_stats_dashboard_v2_' . md5( $this->driver_id . $this->api_key ) );
+		delete_transient( 'racing_stats_for_iracing_dashboard_' . md5( $this->driver_id . $this->api_key ) );
+		delete_transient( 'racing_stats_for_iracing_dashboard_v2_' . md5( $this->driver_id . $this->api_key ) );
 	}
 
+	/**
+	 * Build dashboard data.
+	 *
+	 * @return array|WP_Error Result.
+	 */
 	private function build_dashboard_data(): array|WP_Error {
 		$accounts = $this->request( '/me/accounts', array( 'ratingHistory' => 'true' ) );
 		if ( is_wp_error( $accounts ) ) {
@@ -199,8 +258,8 @@ class Garage61_API {
 			$this->deduplicate_history_by_date( $this->normalize_rating_history( $accounts, 'irating' ) ),
 			120
 		);
-		$sr_history = $this->subsample_history(
-			$this->deduplicate_history_by_date( $this->normalize_rating_history( $accounts, 'safety' ), 'rating' ),
+		$sr_history      = $this->subsample_history(
+			$this->deduplicate_history_by_date( $this->normalize_rating_history( $accounts, 'safety' ) ),
 			120
 		);
 
@@ -210,27 +269,33 @@ class Garage61_API {
 		}
 
 		return array(
-			'profile'           => $this->normalize_profile( $accounts ),
-			'career'            => $this->normalize_career( $statistics ),
-			'top_tracks'        => $this->normalize_top_tracks( $statistics, $track_map, 6 ),
-			'clean_tracks'      => $this->normalize_clean_tracks( $statistics, $track_map, 6 ),
-			'recent_tracks'     => $this->normalize_recent_tracks( $statistics, $track_map, 6 ),
-			'recent_cars'       => $this->normalize_recent_cars( $statistics, $car_map, 6 ),
-			'fastest_by_track'  => $this->normalize_fastest_from_laps( $laps_raw, $track_map, $car_map, 'track', 6 ),
-			'fastest_by_car'    => $this->normalize_fastest_from_laps( $laps_raw, $car_map, $track_map, 'car', 6 ),
-			'track_breakdown'   => $this->normalize_breakdown( $statistics, $track_map, 'track', 6 ),
-			'car_breakdown'     => $this->normalize_breakdown( $statistics, $car_map, 'car', 6 ),
-			'series_breakdown'  => $this->normalize_series_breakdown( $events_raw, 6 ),
-			'activity_days'     => $this->normalize_activity_days( $statistics, 30 ),
-			'current_season'    => array(),
-			'recent_races'      => $recent_races,
-			'irating_history'   => $irating_history,
-			'sr_history'        => $sr_history,
+			'profile'          => $this->normalize_profile( $accounts ),
+			'career'           => $this->normalize_career( $statistics ),
+			'top_tracks'       => $this->normalize_top_tracks( $statistics, $track_map, 6 ),
+			'clean_tracks'     => $this->normalize_clean_tracks( $statistics, $track_map, 6 ),
+			'recent_tracks'    => $this->normalize_recent_tracks( $statistics, $track_map, 6 ),
+			'recent_cars'      => $this->normalize_recent_cars( $statistics, $car_map, 6 ),
+			'fastest_by_track' => $this->normalize_fastest_from_laps( $laps_raw, $track_map, $car_map, 'track', 6 ),
+			'fastest_by_car'   => $this->normalize_fastest_from_laps( $laps_raw, $car_map, $track_map, 'car', 6 ),
+			'track_breakdown'  => $this->normalize_breakdown( $statistics, $track_map, 'track', 6 ),
+			'car_breakdown'    => $this->normalize_breakdown( $statistics, $car_map, 'car', 6 ),
+			'series_breakdown' => $this->normalize_series_breakdown( $events_raw, 6 ),
+			'activity_days'    => $this->normalize_activity_days( $statistics, 30 ),
+			'current_season'   => array(),
+			'recent_races'     => $recent_races,
+			'irating_history'  => $irating_history,
+			'sr_history'       => $sr_history,
 		);
 	}
 
+	/**
+	 * Cached lookup.
+	 *
+	 * @param string $kind Parameter.
+	 * @return array Result.
+	 */
 	private function cached_lookup( string $kind ): array {
-		$key    = 'iracing_stats_lookup_' . $kind;
+		$key    = 'racing_stats_for_iracing_lookup_' . $kind;
 		$cached = get_transient( $key );
 		if ( is_array( $cached ) ) {
 			return $cached;
@@ -243,18 +308,39 @@ class Garage61_API {
 		return $map;
 	}
 
+	/**
+	 * Fresh key.
+	 *
+	 * @return string Result.
+	 */
 	private function fresh_key(): string {
-		return 'iracing_stats_dash_' . self::CACHE_VERSION . '_' . md5( $this->driver_id . '|' . $this->api_key );
+		return 'racing_stats_for_iracing_dash_' . self::CACHE_VERSION . '_' . md5( $this->driver_id . '|' . $this->api_key );
 	}
 
+	/**
+	 * Stale key.
+	 *
+	 * @return string Result.
+	 */
 	private function stale_key(): string {
-		return 'iracing_stats_stale_' . self::CACHE_VERSION . '_' . md5( $this->driver_id . '|' . $this->api_key );
+		return 'racing_stats_for_iracing_stale_' . self::CACHE_VERSION . '_' . md5( $this->driver_id . '|' . $this->api_key );
 	}
 
+	/**
+	 * Lock key.
+	 *
+	 * @return string Result.
+	 */
 	private function lock_key(): string {
-		return 'iracing_stats_lock_' . self::CACHE_VERSION . '_' . md5( $this->driver_id . '|' . $this->api_key );
+		return 'racing_stats_for_iracing_lock_' . self::CACHE_VERSION . '_' . md5( $this->driver_id . '|' . $this->api_key );
 	}
 
+	/**
+	 * Build id name map.
+	 *
+	 * @param array $response Parameter.
+	 * @return array Result.
+	 */
 	private function build_id_name_map( array $response ): array {
 		$items = $response['items'] ?? array();
 		$map   = array();
@@ -268,11 +354,25 @@ class Garage61_API {
 		return $map;
 	}
 
+	/**
+	 * Stats rows.
+	 *
+	 * @param array $stats Parameter.
+	 * @return array Result.
+	 */
 	private function stats_rows( array $stats ): array {
 		$rows = $stats['drivingStatistics'] ?? $stats['items'] ?? array();
 		return is_array( $rows ) ? $rows : array();
 	}
 
+	/**
+	 * Normalize top tracks.
+	 *
+	 * @param array $stats Parameter.
+	 * @param array $track_map Parameter.
+	 * @param int   $limit Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_top_tracks( array $stats, array $track_map, int $limit ): array {
 		$grouped = array();
 		$total   = 0.0;
@@ -282,12 +382,15 @@ class Garage61_API {
 				continue;
 			}
 			if ( ! isset( $grouped[ $track_id ] ) ) {
-				$grouped[ $track_id ] = array( 'time' => 0.0, 'laps' => 0 );
+				$grouped[ $track_id ] = array(
+					'time' => 0.0,
+					'laps' => 0,
+				);
 			}
-			$time = (float) ( $row['timeOnTrack'] ?? $row['time_on_track'] ?? 0 );
+			$time                          = (float) ( $row['timeOnTrack'] ?? $row['time_on_track'] ?? 0 );
 			$grouped[ $track_id ]['time'] += $time;
 			$grouped[ $track_id ]['laps'] += (int) ( $row['lapsDriven'] ?? $row['laps_driven'] ?? 0 );
-			$total += $time;
+			$total                        += $time;
 		}
 
 		uasort(
@@ -309,6 +412,14 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Normalize clean tracks.
+	 *
+	 * @param array $stats Parameter.
+	 * @param array $track_map Parameter.
+	 * @param int   $limit Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_clean_tracks( array $stats, array $track_map, int $limit ): array {
 		$grouped = array();
 		foreach ( $this->stats_rows( $stats ) as $row ) {
@@ -317,7 +428,10 @@ class Garage61_API {
 				continue;
 			}
 			if ( ! isset( $grouped[ $track_id ] ) ) {
-				$grouped[ $track_id ] = array( 'laps' => 0, 'clean' => 0 );
+				$grouped[ $track_id ] = array(
+					'laps'  => 0,
+					'clean' => 0,
+				);
 			}
 			$grouped[ $track_id ]['laps']  += (int) ( $row['lapsDriven'] ?? $row['laps_driven'] ?? 0 );
 			$grouped[ $track_id ]['clean'] += (int) ( $row['cleanLapsDriven'] ?? $row['clean_laps_driven'] ?? 0 );
@@ -351,6 +465,14 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Normalize recent cars.
+	 *
+	 * @param array $stats Parameter.
+	 * @param array $car_map Parameter.
+	 * @param int   $limit Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_recent_cars( array $stats, array $car_map, int $limit ): array {
 		$grouped = array();
 		foreach ( $this->stats_rows( $stats ) as $row ) {
@@ -360,7 +482,10 @@ class Garage61_API {
 			}
 			$day = (string) ( $row['day'] ?? $row['date'] ?? '' );
 			if ( ! isset( $grouped[ $car_id ] ) ) {
-				$grouped[ $car_id ] = array( 'last_used' => '', 'laps' => 0 );
+				$grouped[ $car_id ] = array(
+					'last_used' => '',
+					'laps'      => 0,
+				);
 			}
 			if ( $day > $grouped[ $car_id ]['last_used'] ) {
 				$grouped[ $car_id ]['last_used'] = $day;
@@ -386,6 +511,12 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Normalize career.
+	 *
+	 * @param array $stats Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_career( array $stats ): array {
 		$total_laps    = 0;
 		$total_events  = 0;
@@ -439,6 +570,14 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Normalize recent tracks.
+	 *
+	 * @param array $stats Parameter.
+	 * @param array $track_map Parameter.
+	 * @param int   $limit Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_recent_tracks( array $stats, array $track_map, int $limit ): array {
 		$grouped = array();
 		foreach ( $this->stats_rows( $stats ) as $row ) {
@@ -448,7 +587,10 @@ class Garage61_API {
 			}
 			$day = (string) ( $row['day'] ?? $row['date'] ?? '' );
 			if ( ! isset( $grouped[ $track_id ] ) ) {
-				$grouped[ $track_id ] = array( 'last_driven' => '', 'laps' => 0 );
+				$grouped[ $track_id ] = array(
+					'last_driven' => '',
+					'laps'        => 0,
+				);
 			}
 			if ( $day > $grouped[ $track_id ]['last_driven'] ) {
 				$grouped[ $track_id ]['last_driven'] = $day;
@@ -474,6 +616,15 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Normalize breakdown.
+	 *
+	 * @param array  $stats Parameter.
+	 * @param array  $map Parameter.
+	 * @param string $field Parameter.
+	 * @param int    $limit Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_breakdown( array $stats, array $map, string $field, int $limit ): array {
 		$grouped = array();
 		$total   = 0.0;
@@ -483,12 +634,15 @@ class Garage61_API {
 				continue;
 			}
 			if ( ! isset( $grouped[ $id ] ) ) {
-				$grouped[ $id ] = array( 'time' => 0.0, 'laps' => 0 );
+				$grouped[ $id ] = array(
+					'time' => 0.0,
+					'laps' => 0,
+				);
 			}
-			$time = (float) ( $row['timeOnTrack'] ?? 0 );
+			$time                    = (float) ( $row['timeOnTrack'] ?? 0 );
 			$grouped[ $id ]['time'] += $time;
 			$grouped[ $id ]['laps'] += (int) ( $row['lapsDriven'] ?? 0 );
-			$total += $time;
+			$total                  += $time;
 		}
 		uasort(
 			$grouped,
@@ -508,6 +662,13 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Normalize activity days.
+	 *
+	 * @param array $stats Parameter.
+	 * @param int   $days Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_activity_days( array $stats, int $days ): array {
 		$by_day = array();
 		foreach ( $this->stats_rows( $stats ) as $row ) {
@@ -516,7 +677,10 @@ class Garage61_API {
 				continue;
 			}
 			if ( ! isset( $by_day[ $day ] ) ) {
-				$by_day[ $day ] = array( 'seconds' => 0.0, 'laps' => 0 );
+				$by_day[ $day ] = array(
+					'seconds' => 0.0,
+					'laps'    => 0,
+				);
 			}
 			$by_day[ $day ]['seconds'] += (float) ( $row['timeOnTrack'] ?? 0 );
 			$by_day[ $day ]['laps']    += (int) ( $row['lapsDriven'] ?? 0 );
@@ -535,6 +699,13 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Normalize series breakdown.
+	 *
+	 * @param array $events Parameter.
+	 * @param int   $limit Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_series_breakdown( array $events, int $limit ): array {
 		$items = $events['items'] ?? array();
 		if ( ! is_array( $items ) ) {
@@ -551,7 +722,7 @@ class Garage61_API {
 				continue;
 			}
 			$counts[ $name ] = ( $counts[ $name ] ?? 0 ) + 1;
-			$total++;
+			++$total;
 		}
 		arsort( $counts );
 		$out = array();
@@ -565,6 +736,14 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Name from mixed.
+	 *
+	 * @param mixed  $value Parameter.
+	 * @param array  $map Parameter.
+	 * @param string $fallback_prefix Parameter.
+	 * @return string Result.
+	 */
 	private function name_from_mixed( $value, array $map, string $fallback_prefix ): string {
 		if ( is_array( $value ) ) {
 			if ( ! empty( $value['name'] ) ) {
@@ -586,6 +765,16 @@ class Garage61_API {
 		return '';
 	}
 
+	/**
+	 * Normalize fastest from laps.
+	 *
+	 * @param array  $laps Parameter.
+	 * @param array  $primary_map Parameter.
+	 * @param array  $secondary_map Parameter.
+	 * @param string $group Parameter.
+	 * @param int    $limit Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_fastest_from_laps( array $laps, array $primary_map, array $secondary_map, string $group, int $limit ): array {
 		$items = $laps['items'] ?? array();
 		if ( ! is_array( $items ) ) {
@@ -631,6 +820,12 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Format lap time.
+	 *
+	 * @param float $seconds Parameter.
+	 * @return string Result.
+	 */
 	private function format_lap_time( float $seconds ): string {
 		if ( $seconds <= 0 ) {
 			return '';
@@ -640,6 +835,12 @@ class Garage61_API {
 		return sprintf( '%d:%06.3f', $minutes, $secs );
 	}
 
+	/**
+	 * Format seconds.
+	 *
+	 * @param float $seconds Parameter.
+	 * @return string Result.
+	 */
 	private function format_seconds( float $seconds ): string {
 		$seconds = (int) round( $seconds );
 		if ( $seconds <= 0 ) {
@@ -658,6 +859,13 @@ class Garage61_API {
 		return $d . 'd ' . $h . 'h';
 	}
 
+	/**
+	 * Filter history months.
+	 *
+	 * @param array $history Parameter.
+	 * @param int   $months Parameter.
+	 * @return array Result.
+	 */
 	private function filter_history_months( array $history, int $months ): array {
 		if ( empty( $history ) ) {
 			return $history;
@@ -674,7 +882,13 @@ class Garage61_API {
 		);
 	}
 
-	private function deduplicate_history_by_date( array $history, string $value_key = 'irating' ): array {
+	/**
+	 * Deduplicate history by date.
+	 *
+	 * @param array $history Rating history rows.
+	 * @return array Result.
+	 */
+	private function deduplicate_history_by_date( array $history ): array {
 		$by_date = array();
 		foreach ( $history as $point ) {
 			$date = substr( (string) ( $point['date'] ?? '' ), 0, 10 );
@@ -687,6 +901,13 @@ class Garage61_API {
 		return array_values( $by_date );
 	}
 
+	/**
+	 * Subsample history.
+	 *
+	 * @param array $history Parameter.
+	 * @param int   $max Parameter.
+	 * @return array Result.
+	 */
 	private function subsample_history( array $history, int $max ): array {
 		$count = count( $history );
 		if ( $count <= $max || $max < 2 ) {
@@ -700,6 +921,11 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Parse history date.
+	 *
+	 * @param mixed $raw Parameter.
+	 */
 	private function parse_history_date( $raw ) {
 		if ( '' === (string) $raw && 0 !== $raw && '0' !== $raw ) {
 			return false;
@@ -719,12 +945,19 @@ class Garage61_API {
 		return $ts ? $ts : false;
 	}
 
+	/**
+	 * Normalize rating history.
+	 *
+	 * @param array  $accounts Parameter.
+	 * @param string $kind Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_rating_history( array $accounts, string $kind ): array {
 		$account = $this->find_iracing_account( $accounts );
 		$out     = array();
 
 		foreach ( $account['ratings'] ?? array() as $rating ) {
-			$type = strtolower( (string) ( $rating['type'] ?? '' ) );
+			$type  = strtolower( (string) ( $rating['type'] ?? '' ) );
 			$is_ir = ( false !== strpos( $type, 'irating' ) || 'ir' === $type );
 			$is_sr = ( false !== strpos( $type, 'safety' ) || false !== strpos( $type, 'sr' ) );
 			if ( 'irating' === $kind && ! $is_ir ) {
@@ -771,6 +1004,12 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Find iracing account.
+	 *
+	 * @param array $accounts Parameter.
+	 * @return array Result.
+	 */
 	private function find_iracing_account( array $accounts ): array {
 		$items = $accounts['items'] ?? array();
 		foreach ( $items as $item ) {
@@ -804,6 +1043,12 @@ class Garage61_API {
 		'dirt_road'        => 'Dirt Road',
 	);
 
+	/**
+	 * Normalize profile.
+	 *
+	 * @param array $accounts Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_profile( array $accounts ): array {
 		$account = $this->find_iracing_account( $accounts );
 
@@ -887,6 +1132,13 @@ class Garage61_API {
 		);
 	}
 
+	/**
+	 * Normalize events.
+	 *
+	 * @param array $events Parameter.
+	 * @param int   $limit Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_events( array $events, int $limit ): array {
 		$items = $events['items'] ?? array();
 		if ( ! is_array( $items ) ) {
@@ -914,6 +1166,14 @@ class Garage61_API {
 		return $out;
 	}
 
+	/**
+	 * Normalize laps as races.
+	 *
+	 * @param array $laps Parameter.
+	 * @param array $car_map Parameter.
+	 * @param array $track_map Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_laps_as_races( array $laps, array $car_map, array $track_map ): array {
 		$items = $laps['items'] ?? array();
 		if ( ! is_array( $items ) ) {
@@ -926,8 +1186,8 @@ class Garage61_API {
 				continue;
 			}
 			if ( ! isset( $by_event[ $event_id ] ) ) {
-				$start = (string) ( $lap['startTime'] ?? '' );
-				$ts    = $start ? strtotime( $start ) : false;
+				$start                 = (string) ( $lap['startTime'] ?? '' );
+				$ts                    = $start ? strtotime( $start ) : false;
 				$by_event[ $event_id ] = array(
 					'date'        => $ts ? wp_date( 'Y-m-d', $ts ) : substr( $start, 0, 10 ),
 					'series_name' => (string) ( $lap['season']['name'] ?? $lap['season'] ?? '' ),
@@ -937,16 +1197,35 @@ class Garage61_API {
 					'laps'        => 0,
 				);
 			}
-			$by_event[ $event_id ]['laps']++;
+			++$by_event[ $event_id ]['laps'];
 		}
 		return array_slice( array_values( $by_event ), 0, 10 );
 	}
 
+	/**
+	 * Normalize laps.
+	 *
+	 * @param array $laps Parameter.
+	 * @param array $car_map Parameter.
+	 * @param array $track_map Parameter.
+	 * @return array Result.
+	 */
 	private function normalize_laps( array $laps, array $car_map = array(), array $track_map = array() ): array {
 		return $this->normalize_laps_as_races( $laps, $car_map, $track_map );
 	}
 
+	/**
+	 * Request.
+	 *
+	 * @param string $endpoint Parameter.
+	 * @param array  $params Parameter.
+	 * @return array|WP_Error Result.
+	 */
 	private function request( string $endpoint, array $params = array() ): array|WP_Error {
+		if ( '' === $this->api_key ) {
+			return new WP_Error( 'garage61_unconfigured', __( 'Garage61 is not configured yet.', 'racing-stats-for-iracing' ) );
+		}
+
 		$url = self::BASE_URL . $endpoint;
 		if ( ! empty( $params ) ) {
 			$url = add_query_arg( $params, $url );
@@ -958,35 +1237,42 @@ class Garage61_API {
 				'headers' => array(
 					'Authorization' => 'Bearer ' . $this->api_key,
 					'Accept'        => 'application/json',
-					'User-Agent'    => 'iRacing-Racing-Stats/' . IRACING_STATS_VERSION . '; ' . home_url( '/' ),
+					'User-Agent'    => 'Racing-Stats-For-iRacing/' . RACING_STATS_FOR_IRACING_VERSION . '; ' . home_url( '/' ),
 				),
 				'timeout' => self::REQUEST_TIMEOUT,
 			)
 		);
 
 		if ( is_wp_error( $response ) ) {
-			return new WP_Error( 'garage61_http', 'Could not reach Garage61. Showing the last saved stats if available.' );
+			return new WP_Error( 'garage61_http', __( 'Could not reach Garage61. Showing the last saved stats if available.', 'racing-stats-for-iracing' ) );
 		}
 
 		$code = (int) wp_remote_retrieve_response_code( $response );
 		$body = wp_remote_retrieve_body( $response );
 
 		if ( 401 === $code || 403 === $code ) {
-			return new WP_Error( 'garage61_unauthorized', 'Garage61 rejected the API token. Check Settings → iRacing Stats.' );
+			return new WP_Error( 'garage61_unauthorized', __( 'Garage61 rejected the API token. Check Settings → Racing Stats.', 'racing-stats-for-iracing' ) );
 		}
 		if ( 404 === $code ) {
-			return new WP_Error( 'garage61_not_found', 'Garage61 endpoint not found (HTTP 404).' );
+			return new WP_Error( 'garage61_not_found', __( 'Garage61 endpoint not found (HTTP 404).', 'racing-stats-for-iracing' ) );
 		}
 		if ( 429 === $code ) {
-			return new WP_Error( 'garage61_rate_limited', 'Garage61 rate limit reached. Try again shortly.' );
+			return new WP_Error( 'garage61_rate_limited', __( 'Garage61 rate limit reached. Try again shortly.', 'racing-stats-for-iracing' ) );
 		}
 		if ( $code < 200 || $code >= 300 ) {
-			return new WP_Error( 'garage61_api_error', 'Garage61 API returned HTTP ' . $code . '.' );
+			return new WP_Error(
+				'garage61_api_error',
+				sprintf(
+					/* translators: %d: HTTP status code */
+					__( 'Garage61 API returned HTTP %d.', 'racing-stats-for-iracing' ),
+					$code
+				)
+			);
 		}
 
 		$data = json_decode( $body, true );
 		if ( json_last_error() !== JSON_ERROR_NONE || ! is_array( $data ) ) {
-			return new WP_Error( 'garage61_json_error', 'Could not parse Garage61 API response.' );
+			return new WP_Error( 'garage61_json_error', __( 'Could not parse Garage61 API response.', 'racing-stats-for-iracing' ) );
 		}
 
 		return $data;
