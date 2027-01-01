@@ -1,0 +1,17 @@
+/.wordpress-org
+/.git
+/.github
+/scripts
+/dist
+/node_modules
+/vendor
+
+.distignore
+.gitignore
+.gitattributes
+README.md
+phpcs.xml.dist
+composer.json
+composer.lock
+package.json
+package-lock.json

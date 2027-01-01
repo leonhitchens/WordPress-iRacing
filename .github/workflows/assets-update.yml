@@ -1,0 +1,28 @@
+name: Update WordPress.org assets
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  asset-update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      # Plugin files, including readme.txt, ship from the plugin folder.
+      # The asset-update action reads the readme from the repository root.
+      - name: Stage WordPress.org readme
+        run: cp racing-stats-for-iracing/readme.txt readme.txt
+
+      - name: WordPress Plugin Asset Update
+        uses: 10up/action-wordpress-plugin-asset-update@stable
+        env:
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SLUG: racing-stats-for-iracing
+          BUILD_DIR: racing-stats-for-iracing
+          ASSETS_DIR: .wordpress-org
+          IGNORE_OTHER_FILES: true

@@ -1,21 +1,23 @@
-# iRacing Racing Stats — WordPress Plugin
+# Racing Stats for iRacing — WordPress Plugin
 
-A WordPress plugin that displays iRacing driver statistics on any page or post using a Gutenberg block or shortcode. Built by **Leon Hitchens** using data from the [Garage61 API](https://garage61.net).
+A WordPress plugin that displays racing statistics on any page or post using a Gutenberg block or shortcode. Built by **Leon Hitchens** using data from the [Garage61 API](https://garage61.net).
 
 The public dashboard is designed to sit inside a normal WordPress theme: it inherits the theme font, scopes its CSS, and stays readable if Garage61 is slow or down.
+
+This plugin is independent and is not affiliated with or endorsed by iRacing.com Motorsport Simulations, LLC or Garage 61.
 
 ---
 
 ## Features
 
-- **Driver header** — name, iRating, and a license card for each iRacing category
+- **Driver header** — name, iRating, and a license card for each racing category
 - **Stat cards** — starts, laps, time on track, clean-lap rate, practice vs racing time, and active days
 - **Rating trends** — inline SVG charts for iRating and safety rating (no Chart.js)
 - **Last 30 days** — daily time-on-track bars
 - **Breakdowns** — tracks, cars, and series with share bars
 - **Recent races** — from Garage61 events, with laps and car when available
 - **Best laps, cleanest tracks, recent tracks and cars**
-- **Two display methods** — Gutenberg block or `[iracing_stats]` shortcode
+- **Two display methods** — Gutenberg block or `[racing_stats_for_iracing]` shortcode (`[iracing_stats]` still works)
 - **Caching** — WordPress transients, last-good fallback, and no remote calls on a warm page load
 - **Loading and empty states** — the page never fatals or dumps an API error to visitors
 
@@ -26,17 +28,17 @@ The public dashboard is designed to sit inside a normal WordPress theme: it inhe
 - WordPress 5.8 or later
 - PHP 8.0 or later
 - A [Garage61](https://garage61.net) account with a Personal Access Token
-- Your iRacing Driver ID
+- Your driver ID
 
 ---
 
 ## Installation
 
-1. Upload the zip from **Plugins → Add New → Upload Plugin**, or copy the `iracing-racing-stats` folder to `/wp-content/plugins/`.
-2. Activate **iRacing Racing Stats**.
-3. Go to **Settings → iRacing Stats** and enter your credentials if they are not already saved.
+1. Upload the zip from **Plugins → Add New → Upload Plugin**, or copy the `racing-stats-for-iracing` folder to `/wp-content/plugins/`.
+2. Activate **Racing Stats for iRacing**.
+3. Go to **Settings → Racing Stats** and enter your credentials if they are not already saved.
 
-Existing tokens, Driver ID, cache TTL, shortcode, and block keep working after upgrade.
+If you previously ran the GitHub plugin from the `iracing-racing-stats` folder, deactivate that plugin and activate this one. Saved tokens, driver ID, cache TTL, the `[iracing_stats]` shortcode, and the previous dashboard block keep working.
 
 ---
 
@@ -45,10 +47,12 @@ Existing tokens, Driver ID, cache TTL, shortcode, and block keep working after u
 | Setting | Description |
 |---|---|
 | **Garage61 API Key** | Personal Access Token. Leave the field blank to keep the saved token. |
-| **Driver ID** | iRacing Driver ID. Used as a cache key. |
+| **Driver ID** | Driver ID. Used as a cache key. |
 | **Cache Duration** | 1–1440 minutes, default 60. |
 
-After upgrading, use **Clear Cache** once so the new dashboard rebuilds.
+Garage61 is contacted only after both the token and driver ID are saved.
+
+After upgrading, use **Clear Cache** once so the dashboard rebuilds.
 
 ---
 
@@ -56,9 +60,15 @@ After upgrading, use **Clear Cache** once so the new dashboard rebuilds.
 
 ### Gutenberg Block
 
-Search for **"iRacing Racing Dashboard"**.
+Search for **"Racing Dashboard"**.
 
 ### Shortcode
+
+```
+[racing_stats_for_iracing]
+```
+
+The previous shortcode still works:
 
 ```
 [iracing_stats]
@@ -81,10 +91,10 @@ The plugin talks to Garage61 with `Authorization: Bearer <token>`.
 | `/me/accounts?ratingHistory=true` | Name, licenses, iRating, rating history (`at` timestamps) |
 | `/me/statistics` | Per day / car / track / session totals |
 | `/cars`, `/tracks` | ID → name maps, cached for a day |
-| `/events` | Recent iRacing events, filtered to races |
+| `/events` | Recent events, filtered to races |
 | `/laps` | Race laps for personal-best times (`drivers=me`, `sessionTypes=3`) |
 
-A warm cache is rendered on the server. A cold cache shows a loading state and fetches `/wp-json/iracing-stats/v1/dashboard` in the browser so the page HTML is not blocked on Garage61. If a refresh fails, the last good payload is shown.
+A warm cache is rendered on the server. A cold cache shows a loading state and fetches `/wp-json/racing-stats-for-iracing/v1/dashboard` in the browser so the page HTML is not blocked on Garage61. If a refresh fails, the last good payload is shown.
 
 The public REST route never returns the API token.
 
@@ -93,10 +103,12 @@ The public REST route never returns the API token.
 ## File Structure
 
 ```
-iracing-racing-stats/
-├── iracing-racing-stats.php
+racing-stats-for-iracing/
+├── racing-stats-for-iracing.php
+├── readme.txt
 ├── uninstall.php
 ├── includes/
+│   ├── class-options.php
 │   ├── class-garage61-api.php
 │   ├── class-renderer.php
 │   ├── class-rest.php
@@ -116,7 +128,19 @@ Build an uploadable zip:
 ./scripts/build-zip.sh
 ```
 
-The zip contains a top-level `iracing-racing-stats/` folder so WordPress upgrades the existing plugin in place.
+The zip contains a top-level `racing-stats-for-iracing/` folder.
+
+---
+
+## WordPress.org
+
+The directory slug is `racing-stats-for-iracing`. After WordPress.org approves the plugin and creates the SVN repository:
+
+1. Add `SVN_USERNAME` and `SVN_PASSWORD` as GitHub repository secrets.
+2. Tag a release without a `v` prefix, for example `3.1.0`. The deploy workflow pushes that tag to WordPress.org.
+3. Pushes to `main` run the assets workflow, which updates the directory readme, screenshots, banners, and icons from `.wordpress-org/`.
+
+Banner, icon, and screenshot images still need to be added to `.wordpress-org/`. See the notes in that folder.
 
 ---
 
@@ -131,36 +155,7 @@ The zip contains a top-level `iracing-racing-stats/` folder so WordPress upgrade
 
 ## Changelog
 
-### 3.0.1
-- License cards now sit in two balanced full-width rows, including the common 5-license layout.
-- Cleanest tracks, recent tracks, and recent cars use a consistent table grid. A lone card goes full width.
-- Dates display as `Jun 1, 2026` in the site timezone and stay on one line.
-- Empty series cells show a muted `Practice`, `Hosted`, or `Not listed` label.
-- Warm cache pages load minified CSS only. The tiny refresh script loads only when a fetch is needed.
-- Charts keep explicit sizes and lazy rendering below the fold.
-
-### 3.0.0
-- Redesigned the dashboard to sit on a light theme: inherited fonts, scoped CSS, license cards, stat cards, and share bars.
-- Added iRating and safety-rating trend charts as inline SVG, plus a 30-day activity chart.
-- Fixed Garage61 history parsing (`at` instead of `date`) so rating charts actually appear.
-- Fixed `/laps` query parameters (`drivers`, `sessionTypes=3`) and switched recent races to `/events`.
-- Personal-best laps now come from race laps, because `/me/statistics` does not include lap times.
-- Warm cache renders immediately. Cold cache loads asynchronously. Failures fall back to the last good data.
-- Removed Chart.js, Luxon, and the Luxon adapter from the front end.
-- Hardened settings (token is no longer echoed), REST refresh, uninstall cleanup, empty/loading states, and mobile tables.
-- Existing shortcode, block, options, and credentials are unchanged.
-
-### 2.1
-- Cache-bust and license badge fixes from the 2.0 line.
-
-### 2.0
-- iRating chart date handling, chart anchored to today, multi-category license badges.
-
-### 1.15
-- Recent tracks, fastest laps, last-three-months chart window, extra career cards.
-
-### 1.0.0
-- Initial release.
+See [racing-stats-for-iracing/readme.txt](racing-stats-for-iracing/readme.txt).
 
 ---
 
@@ -168,7 +163,7 @@ The zip contains a top-level `iracing-racing-stats/` folder so WordPress upgrade
 
 Built by **Leon Hitchens**.
 
-Data provided by the [Garage61 API](https://garage61.net). See the [Garage61 developer documentation](https://garage61.net/developer/endpoints).
+Data provided by the [Garage61 API](https://garage61.net). See the [Garage61 developer documentation](https://garage61.net/developer/endpoints), [Terms of Service](https://garage61.net/docs/terms-of-service), and [Privacy Policy](https://garage61.net/docs/privacy).
 
 ---
 
